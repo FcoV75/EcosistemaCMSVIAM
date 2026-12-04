@@ -73,10 +73,11 @@ export function Feed({ selectedState, highlightPostId, onHighlightDone }: FeedPr
       if (!lastPage || lastPage.length < FEED_PAGE_SIZE) return undefined
       return allPages.reduce((total, page) => total + page.length, 0)
     },
-    refetchInterval: false,
+    // Soft refresh para que publicaciones y conteos no se queden viejos
+    refetchInterval: user ? 30_000 : 20_000,
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: false,
-    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    staleTime: 12_000,
   })
 
   const feedPosts = useMemo(

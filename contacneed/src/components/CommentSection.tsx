@@ -4,6 +4,8 @@ import { Edit2, Heart, ImagePlus, Smile, Trash2, X } from 'lucide-react'
 import { resolveAvatarUrl } from '../lib/default-avatar'
 import { uploadFileToCloudinary } from '../lib/cloudinary-upload'
 import { useIdentity } from '../lib/identity-context'
+import { getSupabaseBrowserClient } from '../lib/supabase.browser'
+import { getSupabaseBrowserSessionFn } from '../server/auth.functions'
 import {
   addCommentFn,
   deleteCommentFn,
@@ -54,21 +56,80 @@ export function CommentSection({ postId, open, onCountChange }: CommentSectionPr
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    setLoading(true)
-    getCommentsFn({ data: { postId } })
-      .then((rows) => {
+    let channel: ReturnType<ReturnType<typeof getSupabaseBrowserClient>['channel']> | null = null
+    let pollTimer: ReturnType<typeof setInterval> | null = null
+
+    const applyRows = (rows: CommentRow[]) => {
+      if (cancelled) return
+      setCommentList(rows)
+      onCountChange(rows.length)
+    }
+
+    const load = (showSpinner = false) => {
+      if (showSpinner) setLoading(true)
+      getCommentsFn({ data: { postId } })
+        .then((rows) => applyRows(rows as CommentRow[]))
+        .catch(() => {
+          if (!cancelled && showSpinner) setCommentList([])
+        })
+        .finally(() => {
+          if (!cancelled && showSpinner) setLoading(false)
+        })
+    }
+
+    load(true)
+    pollTimer = setInterval(() => load(false), 8_000)
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') load(false)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    ;(async () => {
+      try {
+        const supabase = getSupabaseBrowserClient()
+        const session = await getSupabaseBrowserSessionFn()
+        if (session) {
+          await supabase.auth.setSession({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token,
+          })
+        }
         if (cancelled) return
-        setCommentList(rows as CommentRow[])
-        onCountChange(rows.length)
-      })
-      .catch(() => {
-        if (!cancelled) setCommentList([])
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+        channel = supabase
+          .channel(`comments-live:${postId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'comentarios',
+              filter: `publicacion_id=eq.${postId}`,
+            },
+            () => load(false),
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'reacciones_comentarios' },
+            () => load(false),
+          )
+          .subscribe()
+      } catch {
+        // Sin Realtime: el polling de 8s mantiene el hilo fresco.
+      }
+    })()
+
     return () => {
       cancelled = true
+      if (pollTimer) clearInterval(pollTimer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (channel) {
+        try {
+          getSupabaseBrowserClient().removeChannel(channel)
+        } catch {
+          /* ignore */
+        }
+      }
     }
   }, [open, postId, onCountChange])
 
