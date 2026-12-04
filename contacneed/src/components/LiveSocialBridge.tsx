@@ -39,6 +39,15 @@ export function LiveSocialBridge() {
             queryClient.invalidateQueries({ queryKey: ['posts'] })
           }, delayMs)
         }
+        const bumpComments = (payload: { new?: Record<string, unknown>; old?: Record<string, unknown> }) => {
+          const row = (payload.new || payload.old || {}) as { publicacion_id?: string }
+          if (row.publicacion_id) {
+            queryClient.invalidateQueries({ queryKey: ['comments', row.publicacion_id] })
+          } else {
+            queryClient.invalidateQueries({ queryKey: ['comments'] })
+          }
+          bumpPosts(1_200)
+        }
         const bumpSocial = () => {
           queryClient.invalidateQueries({ queryKey: ['inbox'] })
           queryClient.invalidateQueries({ queryKey: ['conversations'] })
@@ -52,32 +61,32 @@ export function LiveSocialBridge() {
           .on(
             'postgres_changes',
             { event: 'INSERT', schema: 'public', table: 'publicaciones' },
-            () => bumpPosts(800),
+            () => bumpPosts(400),
           )
           .on(
             'postgres_changes',
             { event: 'UPDATE', schema: 'public', table: 'publicaciones' },
-            () => bumpPosts(1_500),
+            () => bumpPosts(900),
           )
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'reacciones' },
-            () => bumpPosts(2_500),
+            () => bumpPosts(1_200),
           )
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'comentarios' },
-            () => bumpPosts(2_500),
+            (payload) => bumpComments(payload as { new?: Record<string, unknown>; old?: Record<string, unknown> }),
           )
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'reacciones_comentarios' },
-            () => bumpPosts(2_500),
+            () => bumpPosts(1_200),
           )
           .on(
             'postgres_changes',
             { event: 'INSERT', schema: 'public', table: 'compartidos' },
-            () => bumpPosts(2_500),
+            () => bumpPosts(1_200),
           )
           .on(
             'postgres_changes',

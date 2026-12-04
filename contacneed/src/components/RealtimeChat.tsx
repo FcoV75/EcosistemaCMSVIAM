@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, FileText, Paperclip, Send, Wifi, WifiOff, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { uploadFileToCloudinary, classifyUploadFile, cloudinaryPdfDeliveryUrl } from '../lib/cloudinary-upload'
+import { uploadFileToCloudinary, cloudinaryPdfDeliveryUrl } from '../lib/cloudinary-upload'
 import { chatRoomId, getSupabaseBrowserClient } from '../lib/supabase.browser'
 import { getSupabaseBrowserSessionFn } from '../server/auth.functions'
 import {
@@ -10,12 +10,10 @@ import {
   markMessageReadFn,
   sendMessageFn,
 } from '../server/social.functions'
-import { uploadChatDocumentFn } from '../server/upload.functions'
 import { LinkifiedText } from './LinkifiedText'
 import { PostMedia } from './PostMedia'
 
 const MAX_CHAT_ATTACHMENT_BYTES = 20 * 1024 * 1024
-const MAX_SERVER_DOC_BYTES = 4 * 1024 * 1024
 
 type ChatAttachment = {
   url: string
@@ -153,11 +151,15 @@ export function RealtimeChat({
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [uploadReady, setUploadReady] = useState<ChatAttachment | null>(null)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const [liveConnected, setLiveConnected] = useState(false)
   const [peerInChat, setPeerInChat] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const uploadPromiseRef = useRef<Promise<ChatAttachment> | null>(null)
+  const uploadTokenRef = useRef(0)
 
   useEffect(() => {
     let cancelled = false
@@ -264,9 +266,14 @@ export function RealtimeChat({
   }, [myUserId, peerId])
 
   const clearPendingFile = () => {
+    uploadTokenRef.current += 1
+    uploadPromiseRef.current = null
     if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl)
     setPendingFile(null)
     setPendingPreviewUrl(null)
+    setUploadReady(null)
+    setUploadError(null)
+    setUploading(false)
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -276,78 +283,63 @@ export function RealtimeChat({
       alert('El archivo debe pesar máximo 20 MB.')
       return
     }
-    const allowed =
-      file.type.startsWith('image/') ||
-      file.type.startsWith('video/') ||
-      file.type.startsWith('audio/') ||
-      file.type === 'application/pdf' ||
-      /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|zip)$/i.test(file.name)
-    if (!allowed && file.type) {
-      // permitir si Cloudinary auto/upload puede manejarlo; avisamos solo tipos raros vacíos
-    }
     if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl)
     setPendingFile(file)
+    setUploadReady(null)
+    setUploadError(null)
     if (file.type.startsWith('image/') || file.type.startsWith('video/')) {
       setPendingPreviewUrl(URL.createObjectURL(file))
     } else {
       setPendingPreviewUrl(null)
     }
+
+    // Subir en cuanto se elige el archivo (no esperar a Enviar).
+    const token = ++uploadTokenRef.current
+    setUploading(true)
+    const promise = (async (): Promise<ChatAttachment> => {
+      const url = await uploadFileToCloudinary(file)
+      return {
+        url,
+        mimeType: file.type || null,
+        fileName: file.name || null,
+        sizeBytes: file.size,
+      }
+    })()
+    uploadPromiseRef.current = promise
+    void promise
+      .then((adjunto) => {
+        if (uploadTokenRef.current !== token) return
+        setUploadReady(adjunto)
+        setUploading(false)
+      })
+      .catch((error) => {
+        if (uploadTokenRef.current !== token) return
+        setUploading(false)
+        setUploadError(error instanceof Error ? error.message : 'No se pudo subir el archivo')
+      })
   }
 
   const sendMutation = useMutation({
-    mutationFn: async (payload: { cuerpo: string; file: File | null }) => {
+    mutationFn: async (payload: {
+      cuerpo: string
+      file: File | null
+      tempId: string
+      localPreviewUrl: string | null
+    }) => {
       let adjunto: ChatAttachment | null = null
       if (payload.file) {
-        setUploading(true)
-        try {
-          const kind = classifyUploadFile(payload.file)
-          let url: string
-
-          if (kind === 'document') {
-            // PDF/Office: preferir subida servidor (raw). Si es muy grande o falla, cliente raw.
-            if (payload.file.size <= MAX_SERVER_DOC_BYTES) {
-              const buffer = await payload.file.arrayBuffer()
-              const bytes = new Uint8Array(buffer)
-              let binary = ''
-              const chunk = 0x8000
-              for (let i = 0; i < bytes.length; i += chunk) {
-                binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-              }
-              const base64 = btoa(binary)
-              try {
-                const uploaded = await uploadChatDocumentFn({
-                  data: {
-                    fileName: payload.file.name,
-                    mimeType: payload.file.type || 'application/pdf',
-                    base64,
-                    sizeBytes: payload.file.size,
-                  },
-                })
-                adjunto = {
-                  url: uploaded.url,
-                  mimeType: uploaded.mimeType,
-                  fileName: uploaded.fileName,
-                  sizeBytes: uploaded.sizeBytes,
-                }
-              } catch {
-                const url = await uploadFileToCloudinary(payload.file)
-                adjunto = {
-                  url,
-                  mimeType: payload.file.type || 'application/pdf',
-                  fileName: payload.file.name || null,
-                  sizeBytes: payload.file.size,
-                }
-              }
-            } else {
-              const url = await uploadFileToCloudinary(payload.file)
-              adjunto = {
-                url,
-                mimeType: payload.file.type || 'application/pdf',
-                fileName: payload.file.name || null,
-                sizeBytes: payload.file.size,
-              }
-            }
-          } else {
+        if (uploadReady) {
+          adjunto = uploadReady
+        } else if (uploadPromiseRef.current) {
+          setUploading(true)
+          try {
+            adjunto = await uploadPromiseRef.current
+          } finally {
+            setUploading(false)
+          }
+        } else {
+          setUploading(true)
+          try {
             const url = await uploadFileToCloudinary(payload.file)
             adjunto = {
               url,
@@ -355,9 +347,9 @@ export function RealtimeChat({
               fileName: payload.file.name || null,
               sizeBytes: payload.file.size,
             }
+          } finally {
+            setUploading(false)
           }
-        } finally {
-          setUploading(false)
         }
       }
 
@@ -377,17 +369,46 @@ export function RealtimeChat({
         },
       })
 
-      return { result, cuerpo: payload.cuerpo || (adjunto ? '📎' : ''), adjunto }
+      return {
+        result,
+        cuerpo: payload.cuerpo || (adjunto ? '📎' : ''),
+        adjunto,
+        tempId: payload.tempId,
+      }
     },
-    onSuccess: ({ result, cuerpo, adjunto }) => {
+    onMutate: (payload) => {
+      const optimisticAdjunto = uploadReady
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: payload.tempId,
+          remitente_id: myUserId,
+          destinatario_id: peerId,
+          asunto: null,
+          cuerpo: payload.cuerpo || (payload.file ? '📎' : ''),
+          tipo: 'general',
+          leido: false,
+          created_at: new Date().toISOString(),
+          mine: true,
+          url_adjunto: optimisticAdjunto?.url ?? payload.localPreviewUrl,
+          tipo_mime: optimisticAdjunto?.mimeType ?? payload.file?.type ?? null,
+          nombre_archivo: optimisticAdjunto?.fileName ?? payload.file?.name ?? null,
+          tamanio_bytes: optimisticAdjunto?.sizeBytes ?? payload.file?.size ?? null,
+        },
+      ])
       setText('')
-      clearPendingFile()
-      if (!result.id) return
+    },
+    onSuccess: ({ result, cuerpo, adjunto, tempId }) => {
+      if (!result.id) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId))
+        clearPendingFile()
+        return
+      }
       setMessages((prev) => {
-        if (prev.some((m) => m.id === result.id)) return prev
+        const withoutTemp = prev.filter((m) => m.id !== tempId && m.id !== result.id)
         const fromServer = result.adjunto
         return [
-          ...prev,
+          ...withoutTemp,
           {
             id: result.id,
             remitente_id: myUserId,
@@ -405,19 +426,34 @@ export function RealtimeChat({
           },
         ]
       })
+      // Liberar blob después de pintar la URL real
+      window.setTimeout(() => clearPendingFile(), 0)
     },
-    onError: (error) => alert(error instanceof Error ? error.message : 'No se pudo enviar'),
+    onError: (error, payload) => {
+      setMessages((prev) => prev.filter((m) => m.id !== payload.tempId))
+      alert(error instanceof Error ? error.message : 'No se pudo enviar')
+    },
   })
 
   const handleSend = () => {
     const trimmed = text.trim()
-    if ((!trimmed && !pendingFile) || sendMutation.isPending || uploading) return
-    sendMutation.mutate({ cuerpo: trimmed, file: pendingFile })
+    if ((!trimmed && !pendingFile) || sendMutation.isPending) return
+    if (pendingFile && uploadError) {
+      alert(uploadError)
+      return
+    }
+    sendMutation.mutate({
+      cuerpo: trimmed,
+      file: pendingFile,
+      tempId: `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      localPreviewUrl: pendingPreviewUrl,
+    })
   }
 
   const avatar = peerAvatar?.trim() || `https://i.pravatar.cc/80?u=${peerId}`
   const showLiveBadge = peerInChat || peerOnlineApprox
-  const canSend = Boolean(text.trim() || pendingFile) && !sendMutation.isPending && !uploading
+  const canSend =
+    Boolean(text.trim() || pendingFile) && !sendMutation.isPending && !uploadError
 
   return (
     <div className="flex h-[min(72vh,640px)] flex-col overflow-hidden rounded-2xl border border-purple-500/25 bg-slate-950/50">
@@ -536,7 +572,7 @@ export function RealtimeChat({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            disabled={sendMutation.isPending || uploading}
+            disabled={sendMutation.isPending}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-purple-500/30 text-purple-100 hover:bg-white/5 disabled:opacity-50"
             aria-label="Adjuntar archivo"
             title="Imagen, GIF, video, audio o documento"
@@ -567,9 +603,13 @@ export function RealtimeChat({
           </button>
         </div>
         <p className="mt-1 text-[10px] text-purple-400/60">
-          {uploading
-            ? 'Subiendo archivo…'
-            : 'Enter enviar · Shift+Enter nueva línea · Adjuntos hasta 20 MB'}
+          {uploadError
+            ? uploadError
+            : uploading
+              ? 'Subiendo archivo en segundo plano… ya puedes enviar'
+              : uploadReady
+                ? 'Adjunto listo · Enter enviar · Shift+Enter nueva línea'
+                : 'Enter enviar · Shift+Enter nueva línea · Adjuntos hasta 20 MB'}
         </p>
       </div>
     </div>

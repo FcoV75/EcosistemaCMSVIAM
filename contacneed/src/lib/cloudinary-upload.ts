@@ -132,22 +132,64 @@ async function postToCloudinary(
 }
 
 /**
+ * Comprime imágenes grandes antes de subir (acelera chat/feed).
+ * No toca GIF/PNG con transparencia compleja ni videos/docs.
+ */
+export async function prepareFileForUpload(file: File, maxEdge = 1920, quality = 0.82): Promise<File> {
+  const kind = classifyUploadFile(file)
+  if (kind !== 'image') return file
+  if (/gif$/i.test(file.type) || /\.gif$/i.test(file.name)) return file
+  if (file.size < 900_000) return file
+  if (typeof window === 'undefined' || typeof document === 'undefined') return file
+
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
+    if (scale >= 0.98 && file.size < 2_500_000) {
+      bitmap.close()
+      return file
+    }
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      bitmap.close()
+      return file
+    }
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    bitmap.close()
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality),
+    )
+    if (!blob || blob.size >= file.size * 0.95) return file
+    const base = file.name.replace(/\.[^.]+$/, '') || 'imagen'
+    return new File([blob], `${base}.jpg`, { type: 'image/jpeg', lastModified: Date.now() })
+  } catch {
+    return file
+  }
+}
+
+/**
  * Sube a Cloudinary.
  * Documentos/PDF: solo `raw` (sin fallback a image — eso rompe la entrega en cuentas con PDF restringido).
  */
 export async function uploadFileToCloudinary(file: File): Promise<string> {
-  const kind = classifyUploadFile(file)
-  const primary = resolveCloudinaryResourceType(file)
+  const prepared = await prepareFileForUpload(file)
+  const kind = classifyUploadFile(prepared)
+  const primary = resolveCloudinaryResourceType(prepared)
 
   try {
-    return await postToCloudinary(file, primary)
+    return await postToCloudinary(prepared, primary)
   } catch (primaryError) {
     if (kind === 'document') {
       // Segundo intento raw con type forzado a octet-stream (algunos PDF problemáticos)
       try {
-        const forced = new File([file], ensureFileExtension(file).name, {
+        const forced = new File([prepared], ensureFileExtension(prepared).name, {
           type: 'application/octet-stream',
-          lastModified: file.lastModified,
+          lastModified: prepared.lastModified,
         })
         return await postToCloudinary(forced, 'raw')
       } catch {
@@ -163,7 +205,7 @@ export async function uploadFileToCloudinary(file: File): Promise<string> {
     let lastError: unknown = primaryError
     for (const resourceType of fallbacks) {
       try {
-        return await postToCloudinary(file, resourceType)
+        return await postToCloudinary(prepared, resourceType)
       } catch (error) {
         lastError = error
       }
