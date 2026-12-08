@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ensureLegacyCmsCode } from './cms-legacy-code'
-import { upsertContacNeedPro } from './ecosistema-entitlements'
+import { syncPerfilEsPro, upsertContacNeedPro } from './ecosistema-entitlements'
 import { notifyPrivilegeGrant } from './notify-privileges'
 import {
   CMS_PLUS_NIVELES,
@@ -275,15 +275,13 @@ export async function activateCmsPlus(
     },
   })
 
-  // Marca es_pro en perfil para compatibilidad UI
   await supabase
     .from('perfiles')
     .update({
-      es_pro: true,
-      pro_plan_type: billing === 'anual' ? 'annual' : 'monthly',
       pro_extra_ad_slots: Math.max(0, tier.anunciosPro - 1),
     })
     .eq('id', userId)
+  await syncPerfilEsPro(supabase, userId)
 
   try {
     await ensurePeriodoCreditos(supabase, userId, nivel)
@@ -427,6 +425,30 @@ export async function revokeCmsPlus(supabase: SupabaseClient, userId: string) {
     .eq('producto', PRODUCTO_CMS_PLUS)
     .eq('status', 'active')
   if (error) throw error
+
+  // Cancela también el bundle otorgado vía CMS-Plus (PRO / Nexus / Video Diamante)
+  const { data: bundleRows } = await supabase
+    .from('ecosistema_entitlements')
+    .select('id, producto, metadata')
+    .eq('user_id', userId)
+    .in('producto', ['contacneed_pro', 'sincronia_nexus', 'video_diamante_premium'])
+    .eq('status', 'active')
+
+  const bundleIds = (bundleRows || [])
+    .filter((row) => {
+      const meta = (row.metadata || {}) as Record<string, unknown>
+      return meta.via === 'cms_plus' || meta.bundle === 'cms_plus' || String(meta.source || '').includes('cms_plus')
+    })
+    .map((row) => row.id)
+
+  if (bundleIds.length) {
+    await supabase
+      .from('ecosistema_entitlements')
+      .update({ status: 'cancelled', updated_at: now })
+      .in('id', bundleIds)
+  }
+
+  await syncPerfilEsPro(supabase, userId)
 }
 
 export async function getCreditosResumen(supabase: SupabaseClient, userId: string, nivel: CmsPlusNivel) {

@@ -125,7 +125,15 @@ https://contacneed.com/.netlify/functions/stripe-webhook
 
 Requiere en Netlify ContacNeed: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (`whsec_...` de este endpoint, distinto al de VIAM) y `SUPABASE_SERVICE_ROLE_KEY`.
 
-Evento mínimo: `checkout.session.completed`.
+Eventos recomendados en el endpoint ContacNeed:
+
+- `checkout.session.completed` — activa membresía
+- `invoice.paid` / `invoice.payment_succeeded` — renueva solo con pago exitoso
+- `invoice.payment_failed` — marca past_due; no extiende vigencia
+- `customer.subscription.updated` — respeta `cancel_at_period_end` (acceso hasta fin de periodo pagado)
+- `customer.subscription.deleted` — cancela sin dejar PRO sticky; si el periodo pagado sigue vigente, respeta esa fecha
+
+La vigencia la define `ecosistema_entitlements` (`expires_at` / permanente). `perfiles.es_pro` se sincroniza desde ahí; no debe quedar activo sin pago.
 
 ## Admin en Supabase
 

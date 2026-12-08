@@ -65,12 +65,19 @@ export async function getServerProfile(userId: string): Promise<ServerProfile | 
   if (!data) return null
 
   const pro = await getContacNeedProStatus(supabase, userId)
-  const esPro = pro.active || Boolean(data.es_pro)
+  // Fuente de verdad = entitlement vigente (nunca el flag sticky solo).
+  const esPro = pro.active
+  if (Boolean(data.es_pro) !== esPro || (data.pro_plan_type as string | null) !== pro.plan) {
+    void supabase
+      .from('perfiles')
+      .update({ es_pro: esPro, pro_plan_type: pro.active ? pro.plan : null })
+      .eq('id', userId)
+  }
 
   return {
     ...(data as unknown as ServerProfile),
     es_pro: esPro,
-    pro_plan_type: (pro.plan ?? (data.pro_plan_type as string | null) ?? null) as string | null,
+    pro_plan_type: (pro.plan ?? null) as string | null,
   }
 }
 
@@ -141,8 +148,8 @@ export async function requireProUser() {
   const session = await requireActiveUser()
   const supabase = createSupabaseAdminClient()
   const pro = await getContacNeedProStatus(supabase, session.user.id)
-  if (!pro.active && !session.profile?.es_pro) {
-    throw new Error('Esta función requiere ContacNeed PRO o Círculo CMS-Plus')
+  if (!pro.active) {
+    throw new Error('Esta función requiere ContacNeed PRO o Círculo CMS-Plus vigentes')
   }
   return session
 }
