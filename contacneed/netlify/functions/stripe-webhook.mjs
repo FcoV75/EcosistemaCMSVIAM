@@ -309,11 +309,10 @@ async function activateCmsPlusFromCheckout(supabase, session) {
   await supabase
     .from('perfiles')
     .update({
-      es_pro: true,
-      pro_plan_type: planType,
       pro_extra_ad_slots: Math.max(0, (CMS_PLUS_ANUNCIOS[nivel] || 2) - 1),
     })
     .eq('id', userId)
+  await syncPerfilEsPro(supabase, userId)
 
   try {
     await ensureCmsPlusCreditos(supabase, userId, nivel)
@@ -583,15 +582,251 @@ async function activateProFromCheckout(session) {
     }
   }
 
+  await syncPerfilEsPro(supabase, userId)
+
+  return { activated: true, userId, planType, legacyCode, emailed, emailWarning }
+}
+
+function periodEndIsoFromSubscription(subscription) {
+  const end = subscription?.current_period_end
+  if (end && Number.isFinite(Number(end))) {
+    return new Date(Number(end) * 1000).toISOString()
+  }
+  return null
+}
+
+function productosFromSubscriptionMeta(meta = {}) {
+  const producto = meta.producto || 'contacneed_pro'
+  if (producto === 'cms_plus') {
+    return ['cms_plus', 'contacneed_pro', 'sincronia_nexus', 'video_diamante_premium']
+  }
+  if (producto === 'expediente_clinico') return ['expediente_clinico']
+  if (producto === 'contador_privado') return ['contador_privado']
+  return ['contacneed_pro']
+}
+
+async function syncPerfilEsPro(supabase, userId) {
+  const { data } = await supabase
+    .from('ecosistema_entitlements')
+    .select('producto, plan, expires_at, status, metadata')
+    .eq('user_id', userId)
+    .in('producto', ['contacneed_pro', 'cms_plus'])
+    .eq('status', 'active')
+    .limit(8)
+
+  const vigentes = (data || []).filter((row) => {
+    if (row.status !== 'active') return false
+    if (!row.expires_at) return true
+    return new Date(row.expires_at).getTime() > Date.now()
+  })
+  const active = vigentes.length > 0
+  const pro =
+    vigentes.find((r) => r.producto === 'contacneed_pro') ||
+    vigentes.find((r) => r.producto === 'cms_plus') ||
+    null
+  let planType = null
+  if (pro) {
+    const meta = pro.metadata || {}
+    if (meta.billing === 'anual' || pro.plan === 'anual' || pro.plan === 'annual') planType = 'annual'
+    else if (meta.billing === 'mensual' || pro.plan === 'mensual' || pro.plan === 'monthly') planType = 'monthly'
+  }
   await supabase
     .from('perfiles')
     .update({
-      es_pro: true,
-      pro_plan_type: planType,
+      es_pro: active,
+      pro_plan_type: active ? planType : null,
     })
     .eq('id', userId)
+  return { active, planType }
+}
 
-  return { activated: true, userId, planType, legacyCode, emailed, emailWarning }
+async function patchEntitlementsForSubscription(
+  supabase,
+  { userId, productos, expiresAt, status, metadataPatch, stripeSubscriptionId },
+) {
+  const { data: rows } = await supabase
+    .from('ecosistema_entitlements')
+    .select('id, metadata, expires_at')
+    .eq('user_id', userId)
+    .in('producto', productos)
+    .eq('status', 'active')
+
+  const now = new Date().toISOString()
+  for (const row of rows || []) {
+    const meta = row.metadata || {}
+    if (meta.permanent === true) continue
+    await supabase
+      .from('ecosistema_entitlements')
+      .update({
+        ...(expiresAt ? { expires_at: expiresAt } : {}),
+        ...(status ? { status } : {}),
+        metadata: {
+          ...meta,
+          ...metadataPatch,
+          ...(stripeSubscriptionId ? { stripe_subscription_id: stripeSubscriptionId } : {}),
+        },
+        updated_at: now,
+      })
+      .eq('id', row.id)
+  }
+}
+
+async function handlePaymentFailed(stripe, invoice) {
+  const supabaseUrl = supabaseUrlFromEnv()
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!supabaseUrl || !supabaseKey) throw new Error('Supabase no configurado para ContacNeed.')
+  const supabase = createClient(supabaseUrl, supabaseKey)
+
+  const subscriptionId =
+    typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription?.id
+  if (!subscriptionId) return { skipped: true, reason: 'sin_subscription' }
+
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId)
+  const meta = subscription.metadata || {}
+  const userId = meta.userId
+  if (!userId) return { skipped: true, reason: 'sin_userId' }
+
+  const productos = productosFromSubscriptionMeta(meta)
+  // No revoca de inmediato (Stripe reintenta). Marca past_due y NO extiende vigencia.
+  await patchEntitlementsForSubscription(supabase, {
+    userId,
+    productos,
+    expiresAt: periodEndIsoFromSubscription(subscription),
+    metadataPatch: {
+      past_due: true,
+      last_payment_failed_at: new Date().toISOString(),
+      cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
+    },
+    stripeSubscriptionId: subscriptionId,
+  })
+
+  // Si Stripe ya dejó la suscripción unpaid/canceled, corta acceso al vencer el periodo pagado.
+  if (subscription.status === 'unpaid' || subscription.status === 'canceled') {
+    const periodEnd = periodEndIsoFromSubscription(subscription)
+    const stillPaid = periodEnd && new Date(periodEnd).getTime() > Date.now()
+    if (!stillPaid) {
+      await patchEntitlementsForSubscription(supabase, {
+        userId,
+        productos,
+        status: 'cancelled',
+        metadataPatch: {
+          cancelled_reason: 'payment_failed',
+          past_due: true,
+        },
+        stripeSubscriptionId: subscriptionId,
+      })
+    }
+  }
+
+  await syncPerfilEsPro(supabase, userId)
+  return { noted: true, userId, subscriptionStatus: subscription.status, past_due: true }
+}
+
+async function handleSubscriptionUpdated(stripe, subscription) {
+  const supabaseUrl = supabaseUrlFromEnv()
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!supabaseUrl || !supabaseKey) throw new Error('Supabase no configurado para ContacNeed.')
+  const supabase = createClient(supabaseUrl, supabaseKey)
+
+  const meta = subscription.metadata || {}
+  const userId = meta.userId
+  if (!userId) return { skipped: true, reason: 'sin_userId' }
+
+  const productos = productosFromSubscriptionMeta(meta)
+  const periodEnd = periodEndIsoFromSubscription(subscription)
+
+  if (subscription.cancel_at_period_end) {
+    // Miembro canceló renovación: conserva acceso hasta el fin del periodo ya pagado.
+    await patchEntitlementsForSubscription(supabase, {
+      userId,
+      productos,
+      expiresAt: periodEnd,
+      metadataPatch: {
+        cancel_at_period_end: true,
+        cancelled_requested_at: new Date().toISOString(),
+        past_due: false,
+      },
+      stripeSubscriptionId: subscription.id,
+    })
+    await syncPerfilEsPro(supabase, userId)
+    return { cancel_at_period_end: true, userId, expiresAt: periodEnd }
+  }
+
+  if (subscription.status === 'active') {
+    // Reanudó o sigue activa sin cancelación pendiente
+    await patchEntitlementsForSubscription(supabase, {
+      userId,
+      productos,
+      expiresAt: periodEnd,
+      metadataPatch: {
+        cancel_at_period_end: false,
+        past_due: false,
+        resumed_at: new Date().toISOString(),
+      },
+      stripeSubscriptionId: subscription.id,
+    })
+    await syncPerfilEsPro(supabase, userId)
+    return { resumed_or_active: true, userId, expiresAt: periodEnd }
+  }
+
+  if (subscription.status === 'unpaid' || subscription.status === 'past_due') {
+    await patchEntitlementsForSubscription(supabase, {
+      userId,
+      productos,
+      expiresAt: periodEnd,
+      metadataPatch: { past_due: true },
+      stripeSubscriptionId: subscription.id,
+    })
+    await syncPerfilEsPro(supabase, userId)
+    return { past_due: true, userId }
+  }
+
+  return { noted: true, status: subscription.status }
+}
+
+async function handleSubscriptionDeleted(stripe, subscription) {
+  const supabaseUrl = supabaseUrlFromEnv()
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!supabaseUrl || !supabaseKey) throw new Error('Supabase no configurado para ContacNeed.')
+  const supabase = createClient(supabaseUrl, supabaseKey)
+
+  const meta = subscription.metadata || {}
+  const userId = meta.userId
+  if (!userId) return { skipped: true, reason: 'sin_userId' }
+
+  const productos = productosFromSubscriptionMeta(meta)
+  const periodEnd = periodEndIsoFromSubscription(subscription)
+  const stillPaid = periodEnd && new Date(periodEnd).getTime() > Date.now()
+
+  if (stillPaid) {
+    // Cancelada en Stripe pero el periodo pagado aún no termina → respeta lo pagado.
+    await patchEntitlementsForSubscription(supabase, {
+      userId,
+      productos,
+      expiresAt: periodEnd,
+      metadataPatch: {
+        cancel_at_period_end: true,
+        stripe_deleted_at: new Date().toISOString(),
+        cancelled_reason: 'subscription_deleted_keep_period',
+      },
+      stripeSubscriptionId: subscription.id,
+    })
+  } else {
+    await patchEntitlementsForSubscription(supabase, {
+      userId,
+      productos,
+      status: 'cancelled',
+      metadataPatch: {
+        stripe_deleted_at: new Date().toISOString(),
+        cancelled_reason: 'subscription_deleted',
+        cancel_at_period_end: false,
+      },
+      stripeSubscriptionId: subscription.id,
+    })
+  }
+
+  await syncPerfilEsPro(supabase, userId)
+  return { deleted: true, userId, keptUntil: stillPaid ? periodEnd : null }
 }
 
 async function renewFromInvoice(stripe, invoice) {
@@ -616,10 +851,12 @@ async function renewFromInvoice(stripe, invoice) {
   const billing =
     planRaw === 'anual' || planRaw === 'annual' || meta.billing === 'anual' ? 'anual' : 'mensual'
   const planType = billing === 'anual' ? 'annual' : 'monthly'
+  const periodEnd = periodEndIsoFromSubscription(subscription)
   const expiresAt =
-    billing === 'anual'
+    periodEnd ||
+    (billing === 'anual'
       ? new Date(Date.now() + 365 * 86400000).toISOString()
-      : new Date(Date.now() + 30 * 86400000).toISOString()
+      : new Date(Date.now() + 30 * 86400000).toISOString())
   const email =
     String(invoice.customer_email || meta.email || '')
       .trim()
@@ -708,6 +945,7 @@ async function renewFromInvoice(stripe, invoice) {
       metadata: { ...shared, via: 'cms_plus' },
     })
     await ensureCmsPlusCreditos(supabase, userId, nivel)
+    await syncPerfilEsPro(supabase, userId)
     return { renewed: true, producto: 'cms_plus', userId, nivel, expiresAt, legacyCode }
   }
 
@@ -716,9 +954,29 @@ async function renewFromInvoice(stripe, invoice) {
     userId,
     planType,
     invoice.id,
-    { email, codigo_cms: legacyCode, source: 'contacneed_webhook_renewal' },
+    {
+      email,
+      codigo_cms: legacyCode,
+      source: 'contacneed_webhook_renewal',
+      stripe_subscription_id: subscriptionId,
+      cancel_at_period_end: false,
+      past_due: false,
+    },
     legacyCode,
   )
+  // Renovación pagada: alinear expires_at al periodo Stripe y limpiar past_due
+  await patchEntitlementsForSubscription(supabase, {
+    userId,
+    productos: ['contacneed_pro'],
+    expiresAt,
+    metadataPatch: {
+      cancel_at_period_end: false,
+      past_due: false,
+      last_renewed_at: new Date().toISOString(),
+    },
+    stripeSubscriptionId: subscriptionId,
+  })
+  await syncPerfilEsPro(supabase, userId)
   return { renewed: true, producto: 'contacneed_pro', userId, expiresAt, legacyCode }
 }
 
@@ -773,11 +1031,22 @@ export default async (req) => {
       return json(200, { received: true, type: stripeEvent.type, ...result })
     }
 
-    if (
-      stripeEvent.type === 'customer.subscription.updated' ||
-      stripeEvent.type === 'customer.subscription.created' ||
-      stripeEvent.type === 'customer.subscription.deleted'
-    ) {
+    if (stripeEvent.type === 'invoice.payment_failed') {
+      const result = await handlePaymentFailed(stripe, stripeEvent.data.object)
+      return json(200, { received: true, type: stripeEvent.type, ...result })
+    }
+
+    if (stripeEvent.type === 'customer.subscription.updated') {
+      const result = await handleSubscriptionUpdated(stripe, stripeEvent.data.object)
+      return json(200, { received: true, type: stripeEvent.type, ...result })
+    }
+
+    if (stripeEvent.type === 'customer.subscription.deleted') {
+      const result = await handleSubscriptionDeleted(stripe, stripeEvent.data.object)
+      return json(200, { received: true, type: stripeEvent.type, ...result })
+    }
+
+    if (stripeEvent.type === 'customer.subscription.created') {
       return json(200, { received: true, type: stripeEvent.type, noted: true })
     }
 

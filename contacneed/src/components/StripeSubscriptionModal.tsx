@@ -7,7 +7,11 @@ import { useIdentity } from '../lib/identity-context'
 
 import { requestPayPalProFn } from '../server/auth.functions'
 
-import { createCheckoutSessionFn } from '../server/stripe.functions'
+import {
+  cancelSubscriptionAtPeriodEndFn,
+  createBillingPortalSessionFn,
+  createCheckoutSessionFn,
+} from '../server/stripe.functions'
 
 
 
@@ -38,6 +42,10 @@ export function StripeSubscriptionModal({ open, onClose, onOpenAuth }: StripeSub
   const [error, setError] = useState<string | null>(null)
 
   const [paypalMessage, setPaypalMessage] = useState<string | null>(null)
+
+  const [cancelLoading, setCancelLoading] = useState(false)
+
+  const [cancelMessage, setCancelMessage] = useState<string | null>(null)
 
 
 
@@ -218,6 +226,74 @@ export function StripeSubscriptionModal({ open, onClose, onOpenAuth }: StripeSub
               <p className="rounded-xl border border-emerald-400/30 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-100">
                 Ya tienes ContacNeed PRO activo. Usa &quot;Mi anuncio PRO&quot; en el menú lateral para publicar en el Espacio PRO.
               </p>
+              <p className="text-xs text-purple-200/70">
+                Si cancelas la renovación, conservas el acceso íntegro hasta el fin del periodo que ya pagaste. No se
+                renueva sin un pago exitoso (salvo membresía permanente otorgada por el propietario).
+              </p>
+              {cancelMessage && (
+                <p className="rounded-xl border border-amber-400/30 bg-amber-950/30 px-3 py-2 text-sm text-amber-100">
+                  {cancelMessage}
+                </p>
+              )}
+              {error && (
+                <p className="rounded-xl border border-red-400/30 bg-red-950/40 px-3 py-2 text-sm text-red-200">
+                  {error}
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={cancelLoading}
+                onClick={async () => {
+                  setCancelLoading(true)
+                  setError(null)
+                  setCancelMessage(null)
+                  try {
+                    const result = await cancelSubscriptionAtPeriodEndFn({ data: {} })
+                    const until = result.accessUntil
+                      ? new Date(result.accessUntil).toLocaleDateString('es-MX', {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        })
+                      : null
+                    setCancelMessage(
+                      until
+                        ? `${result.message} Acceso hasta el ${until}.`
+                        : result.message,
+                    )
+                  } catch (cancelError) {
+                    setError(
+                      cancelError instanceof Error
+                        ? cancelError.message
+                        : 'No se pudo cancelar la renovación',
+                    )
+                  } finally {
+                    setCancelLoading(false)
+                  }
+                }}
+                className="w-full rounded-xl border border-rose-400/40 bg-rose-950/40 py-3 text-sm font-semibold text-rose-100 hover:bg-rose-900/40 disabled:opacity-50"
+              >
+                {cancelLoading ? 'Cancelando renovación…' : 'Cancelar renovación automática'}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setError(null)
+                  try {
+                    const portal = await createBillingPortalSessionFn()
+                    window.location.href = portal.url
+                  } catch (portalError) {
+                    setError(
+                      portalError instanceof Error
+                        ? portalError.message
+                        : 'No se pudo abrir el portal de facturación',
+                    )
+                  }
+                }}
+                className="w-full rounded-xl border border-purple-400/30 bg-purple-950/40 py-2.5 text-sm font-medium text-purple-100"
+              >
+                Abrir portal de facturación Stripe
+              </button>
               <button
                 type="button"
                 onClick={onClose}

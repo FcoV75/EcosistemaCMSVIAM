@@ -41,7 +41,7 @@ export async function getContadorAccess(
   const cms = await getCmsPlusStatus(supabase, user.id)
   const pro = await getContacNeedProStatus(supabase, user.id)
   const cmsNivel = cms.active ? cms.nivel : null
-  const esPro = Boolean(pro.active || profile?.es_pro)
+  const esPro = Boolean(pro.active)
   const precioMensualMxn = precioContadorMensualMxn({ esOwner, cmsNivel, esPro })
   const precioLabel = etiquetaPrecioContador({ esOwner, cmsNivel, esPro })
 

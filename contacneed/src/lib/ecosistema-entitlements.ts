@@ -6,6 +6,7 @@ export type ContacNeedProStatus = {
   plan: 'monthly' | 'annual' | null
   expiresAt: string | null
   permanent: boolean
+  cancelAtPeriodEnd: boolean
 }
 
 function planToProfile(plan: string | null | undefined): 'monthly' | 'annual' | null {
@@ -14,7 +15,7 @@ function planToProfile(plan: string | null | undefined): 'monthly' | 'annual' | 
   return null
 }
 
-function entitlementVigente(row: {
+export function entitlementVigente(row: {
   status: string
   expires_at: string | null
 }) {
@@ -23,6 +24,10 @@ function entitlementVigente(row: {
   return new Date(row.expires_at).getTime() > Date.now()
 }
 
+/**
+ * Fuente de verdad: entitlement vigente (expires_at / permanente).
+ * No usa el flag sticky perfiles.es_pro.
+ */
 export async function getContacNeedProStatus(
   supabase: SupabaseClient,
   userId: string,
@@ -30,20 +35,46 @@ export async function getContacNeedProStatus(
   try {
     const { data, error } = await supabase
       .from('ecosistema_entitlements')
-      .select('producto, plan, expires_at, status, metadata')
+      .select('id, producto, plan, expires_at, status, metadata')
       .eq('user_id', userId)
       .in('producto', ['contacneed_pro', 'cms_plus'])
       .eq('status', 'active')
-      .limit(5)
+      .limit(8)
 
     if (error) {
       console.warn('ContacNeed PRO entitlement:', error.message)
-      return { active: false, plan: null, expiresAt: null, permanent: false }
+      return {
+        active: false,
+        plan: null,
+        expiresAt: null,
+        permanent: false,
+        cancelAtPeriodEnd: false,
+      }
+    }
+
+    // Marca expirados (status active pero expires_at pasado) para no dejar PRO sticky
+    const toExpire = (data || []).filter(
+      (r) => r.status === 'active' && r.expires_at && new Date(r.expires_at).getTime() <= Date.now(),
+    )
+    if (toExpire.length) {
+      const ids = toExpire.map((r) => r.id).filter(Boolean)
+      if (ids.length) {
+        await supabase
+          .from('ecosistema_entitlements')
+          .update({ status: 'expired', updated_at: new Date().toISOString() })
+          .in('id', ids)
+      }
     }
 
     const vigentes = (data || []).filter(entitlementVigente)
     if (!vigentes.length) {
-      return { active: false, plan: null, expiresAt: null, permanent: false }
+      return {
+        active: false,
+        plan: null,
+        expiresAt: null,
+        permanent: false,
+        cancelAtPeriodEnd: false,
+      }
     }
 
     const pro =
@@ -62,11 +93,31 @@ export async function getContacNeedProStatus(
       plan: planToProfile(billingFromMeta || pro.plan),
       expiresAt: pro.expires_at,
       permanent,
+      cancelAtPeriodEnd: meta.cancel_at_period_end === true,
     }
   } catch (err) {
     console.warn('ContacNeed PRO entitlement:', err)
-    return { active: false, plan: null, expiresAt: null, permanent: false }
+    return {
+      active: false,
+      plan: null,
+      expiresAt: null,
+      permanent: false,
+      cancelAtPeriodEnd: false,
+    }
   }
+}
+
+/** Alinea perfiles.es_pro con la vigencia real del entitlement (anti-sticky). */
+export async function syncPerfilEsPro(supabase: SupabaseClient, userId: string) {
+  const pro = await getContacNeedProStatus(supabase, userId)
+  await supabase
+    .from('perfiles')
+    .update({
+      es_pro: pro.active,
+      pro_plan_type: pro.active ? pro.plan : null,
+    })
+    .eq('id', userId)
+  return pro
 }
 
 export async function upsertContacNeedPro(
@@ -74,16 +125,24 @@ export async function upsertContacNeedPro(
   userId: string,
   planType: 'monthly' | 'annual',
   stripeSessionId?: string | null,
-  options?: { email?: string | null; notifySource?: string | null },
+  options?: {
+    email?: string | null
+    notifySource?: string | null
+    permanent?: boolean
+    expiresAt?: string | null
+    metadata?: Record<string, unknown>
+  },
 ) {
-  const plan = planType === 'annual' ? 'anual' : 'mensual'
-  const expiresAt = new Date(
-    Date.now() + (planType === 'annual' ? 365 : 30) * 86400000,
-  ).toISOString()
+  const plan = options?.permanent ? 'propietario' : planType === 'annual' ? 'anual' : 'mensual'
+  const expiresAt = options?.permanent
+    ? null
+    : options?.expiresAt !== undefined
+      ? options.expiresAt
+      : new Date(Date.now() + (planType === 'annual' ? 365 : 30) * 86400000).toISOString()
 
   const { data: existente } = await supabase
     .from('ecosistema_entitlements')
-    .select('id, legacy_code')
+    .select('id, legacy_code, metadata')
     .eq('user_id', userId)
     .eq('producto', 'contacneed_pro')
     .eq('status', 'active')
@@ -96,6 +155,7 @@ export async function upsertContacNeedPro(
       email: options?.email || null,
     }))
 
+  const prevMeta = (existente?.metadata || {}) as Record<string, unknown>
   const row = {
     user_id: userId,
     producto: 'contacneed_pro',
@@ -105,9 +165,13 @@ export async function upsertContacNeedPro(
     stripe_session_id: stripeSessionId || null,
     legacy_code: legacyCode,
     metadata: {
+      ...prevMeta,
+      ...(options?.metadata || {}),
       source: options?.notifySource || 'contacneed',
       codigo_cms: legacyCode,
       email: options?.email || null,
+      ...(options?.permanent ? { permanent: true } : {}),
+      cancel_at_period_end: false,
     },
     updated_at: new Date().toISOString(),
   }
@@ -118,12 +182,13 @@ export async function upsertContacNeedPro(
       .update(row)
       .eq('id', existente.id)
     if (error) throw error
-    return { updated: true, legacyCode }
+  } else {
+    const { error } = await supabase.from('ecosistema_entitlements').insert(row)
+    if (error) throw error
   }
 
-  const { error } = await supabase.from('ecosistema_entitlements').insert(row)
-  if (error) throw error
-  return { created: true, legacyCode }
+  await syncPerfilEsPro(supabase, userId)
+  return { legacyCode, expiresAt, permanent: Boolean(options?.permanent) }
 }
 
 export async function revokeContacNeedPro(supabase: SupabaseClient, userId: string) {
@@ -134,6 +199,51 @@ export async function revokeContacNeedPro(supabase: SupabaseClient, userId: stri
     .eq('producto', 'contacneed_pro')
     .eq('status', 'active')
   if (error) throw error
+  await syncPerfilEsPro(supabase, userId)
+}
+
+/** Marca cancelación al fin de periodo: sigue activo hasta expires_at (pagado). */
+export async function markEntitlementCancelAtPeriodEnd(
+  supabase: SupabaseClient,
+  {
+    userId,
+    productos,
+    periodEndIso,
+    stripeSubscriptionId,
+  }: {
+    userId: string
+    productos: string[]
+    periodEndIso: string
+    stripeSubscriptionId?: string | null
+  },
+) {
+  const { data: rows } = await supabase
+    .from('ecosistema_entitlements')
+    .select('id, metadata, expires_at')
+    .eq('user_id', userId)
+    .in('producto', productos)
+    .eq('status', 'active')
+
+  const now = new Date().toISOString()
+  for (const row of rows || []) {
+    const meta = (row.metadata || {}) as Record<string, unknown>
+    if (meta.permanent === true) continue
+    await supabase
+      .from('ecosistema_entitlements')
+      .update({
+        expires_at: periodEndIso,
+        metadata: {
+          ...meta,
+          cancel_at_period_end: true,
+          cancelled_requested_at: now,
+          ...(stripeSubscriptionId ? { stripe_subscription_id: stripeSubscriptionId } : {}),
+        },
+        updated_at: now,
+      })
+      .eq('id', row.id)
+  }
+  // Sigue vigente hasta period end → es_pro permanece true
+  await syncPerfilEsPro(supabase, userId)
 }
 
 export async function countActiveContacNeedPro(supabase: SupabaseClient): Promise<number> {

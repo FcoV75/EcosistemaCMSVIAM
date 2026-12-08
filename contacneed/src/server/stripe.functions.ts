@@ -2,7 +2,12 @@ import { createServerFn } from '@tanstack/react-start'
 import Stripe from 'stripe'
 import { createSupabaseAdminClient } from '../lib/supabase.server'
 import { getServerUser, requireActiveUser } from '../lib/auth'
-import { getContacNeedProStatus, upsertContacNeedPro } from '../lib/ecosistema-entitlements'
+import {
+  getContacNeedProStatus,
+  markEntitlementCancelAtPeriodEnd,
+  syncPerfilEsPro,
+  upsertContacNeedPro,
+} from '../lib/ecosistema-entitlements'
 import { activateCmsPlus, getCmsPlusStatus } from '../lib/cms-plus-entitlements'
 import { notifyPrivilegeGrant } from '../lib/notify-privileges'
 import {
@@ -439,12 +444,124 @@ export const confirmStripeSessionFn = createServerFn({ method: 'POST' })
       }
     }
 
+    const pro = await syncPerfilEsPro(supabase, user.id)
     return {
       success: true,
-      es_pro: true,
+      es_pro: pro.active,
       producto: 'contacneed_pro',
       legacyCode: out.legacyCode,
       emailed,
       emailWarning,
     }
   })
+
+async function findActiveStripeSubscription(stripe: Stripe, userId: string, email?: string | null) {
+  // 1) Buscar por metadata.userId en suscripciones recientes del customer
+  if (email) {
+    const customers = await stripe.customers.list({ email, limit: 5 })
+    for (const customer of customers.data) {
+      const subs = await stripe.subscriptions.list({
+        customer: customer.id,
+        status: 'all',
+        limit: 20,
+      })
+      const match = subs.data.find(
+        (s) =>
+          (s.status === 'active' || s.status === 'past_due' || s.status === 'trialing') &&
+          (s.metadata?.userId === userId || !s.metadata?.userId),
+      )
+      if (match) return match
+    }
+  }
+
+  // 2) Fallback: search API si está disponible
+  try {
+    const found = await stripe.subscriptions.search({
+      query: `metadata['userId']:'${userId}' AND status:'active'`,
+      limit: 1,
+    })
+    if (found.data[0]) return found.data[0]
+  } catch {
+    /* search no disponible en todas las cuentas */
+  }
+  return null
+}
+
+/**
+ * Cancela la renovación automática al final del periodo ya pagado.
+ * El miembro conserva el acceso hasta expires_at / current_period_end.
+ */
+export const cancelSubscriptionAtPeriodEndFn = createServerFn({ method: 'POST' })
+  .inputValidator((d?: { producto?: string }) => d || {})
+  .handler(async ({ data }) => {
+    const { user } = await requireActiveUser()
+    const stripe = getStripe()
+    const supabase = createSupabaseAdminClient()
+    const pro = await getContacNeedProStatus(supabase, user.id)
+    if (pro.permanent) {
+      throw new Error('Esta membresía es permanente (otorgada por el propietario) y no se cancela sola.')
+    }
+    if (!pro.active) {
+      throw new Error('No tienes una membresía activa para cancelar.')
+    }
+
+    const subscription = await findActiveStripeSubscription(stripe, user.id, user.email)
+    if (!subscription) {
+      throw new Error(
+        'No encontramos tu suscripción en Stripe. Si pagaste por otro medio, contacta soporte; tu acceso seguirá hasta la fecha de vencimiento registrada.',
+      )
+    }
+
+    const updated = subscription.cancel_at_period_end
+      ? subscription
+      : await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true })
+
+    const periodEnd = updated.current_period_end
+      ? new Date(updated.current_period_end * 1000).toISOString()
+      : pro.expiresAt || new Date().toISOString()
+
+    const producto = data?.producto || subscription.metadata?.producto || 'contacneed_pro'
+    const productos =
+      producto === 'cms_plus'
+        ? ['cms_plus', 'contacneed_pro', 'sincronia_nexus', 'video_diamante_premium']
+        : producto === 'expediente_clinico'
+          ? ['expediente_clinico']
+          : producto === 'contador_privado'
+            ? ['contador_privado']
+            : ['contacneed_pro']
+
+    await markEntitlementCancelAtPeriodEnd(supabase, {
+      userId: user.id,
+      productos,
+      periodEndIso: periodEnd,
+      stripeSubscriptionId: updated.id,
+    })
+
+    return {
+      success: true,
+      cancelAtPeriodEnd: true,
+      accessUntil: periodEnd,
+      message:
+        'Renovación cancelada. Conservas el acceso completo hasta el fin del periodo que ya pagaste.',
+    }
+  })
+
+export const createBillingPortalSessionFn = createServerFn({ method: 'POST' }).handler(async () => {
+  const { user } = await requireActiveUser()
+  const stripe = getStripe()
+  const siteUrl = siteBaseUrl()
+  if (!user.email) throw new Error('Tu cuenta no tiene correo para abrir el portal de facturación.')
+
+  const customers = await stripe.customers.list({ email: user.email, limit: 1 })
+  const customer = customers.data[0]
+  if (!customer) {
+    throw new Error('Aún no hay un cliente Stripe asociado a tu correo.')
+  }
+
+  const portal = await stripe.billingPortal.sessions.create({
+    customer: customer.id,
+    return_url: `${siteUrl}/profile`,
+  })
+  if (!portal.url) throw new Error('No se pudo abrir el portal de facturación')
+  return { url: portal.url }
+})
