@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, Settings, HelpCircle, Store, Image as ImageIcon, Sparkles, X, Plus, LogOut, Crown, BarChart3, BookOpen } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
 import { BusinessLocationPanel } from '../components/BusinessLocationPanel'
+import { InvitarVidaDiariaButton } from '../components/InvitarVidaDiariaButton'
 import { PlanComparison } from '../components/PlanComparison'
 import { SmartGuidePanel } from '../components/NewUserGuide'
 import { useUser } from '../store/userContext'
@@ -336,6 +337,7 @@ function ProfileContent({
                 {openingCurso ? 'Abriendo curso...' : 'Curso Promotores'}
               </button>
             )}
+            <InvitarVidaDiariaButton variant="claro" className="px-1 pt-2" />
             <button
               type="button"
               onClick={async () => {

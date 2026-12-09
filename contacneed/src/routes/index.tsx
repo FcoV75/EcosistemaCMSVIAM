@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { AppShell } from '../components/AppShell'
 import { Feed } from '../components/Feed'
+import { InvitarVidaDiariaButton } from '../components/InvitarVidaDiariaButton'
 import { DEFAULT_BROWSE_FILTER, type MexicoState } from '../lib/mexico-states'
 import { confirmStripeSessionFn } from '../server/stripe.functions'
 
@@ -56,6 +57,7 @@ function HomePage() {
           {paymentMessage}
         </div>
       )}
+      <InvitarVidaDiariaButton variant="oscuro" className="mb-4 sm:items-end" />
       <Feed
         selectedState={selectedState}
         highlightPostId={highlightPostId}
