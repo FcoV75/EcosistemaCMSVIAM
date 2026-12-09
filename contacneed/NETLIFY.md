@@ -63,6 +63,8 @@ RESEND_API_KEY=                # recomendado: registro, recuperación y códigos
 RESEND_FROM=ContacNeed <noreply@contacneed.com>
 GOOGLE_MAPS_API_KEY=           # opcional: geocodifica dirección de tienda PRO (si no, usa Nominatim)
 VITE_GOOGLE_MAPS_API_KEY=      # opcional, misma key si la usas en el cliente
+VIDA_CORTESIAS_SECRET=         # panel /admin → Vida Diaria (mismo valor que CORTESIAS_SECRET en Supabase)
+# VIDA_CORTESIAS_URL=          # opcional si la función no es .../functions/v1/cortesias
 ```
 
 ## SQL pendiente (Supabase)
