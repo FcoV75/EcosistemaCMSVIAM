@@ -1,7 +1,7 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Settings, HelpCircle, Store, Image as ImageIcon, Sparkles, X, Plus, LogOut, Crown, BarChart3, BookOpen } from 'lucide-react'
+import { Camera, Settings, HelpCircle, Store, Image as ImageIcon, Sparkles, X, Plus, LogOut, Crown, BarChart3, BookOpen, Heart, MapPin, BadgeCheck } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
 import { BusinessLocationPanel } from '../components/BusinessLocationPanel'
 import { PlanComparison } from '../components/PlanComparison'
@@ -19,6 +19,9 @@ import { canjearPuntosMensualidadFn, getMiGamificacionFn } from '../server/gamif
 import { generateProMarketReportFn } from '../server/pro-reports.functions'
 import { getCursoPromotoresAccessFn } from '../server/promotores.functions'
 import { generarIdeasTiendaFn } from '../server/tienda-ideas.functions'
+import { listMisFavoritosFn, toggleFavoritoPerfilFn } from '../server/social.functions'
+
+type ProfileTab = 'perfil' | 'negocio' | 'guia' | 'favoritos'
 
 export const Route = createFileRoute('/profile')({
   beforeLoad: async () => {
@@ -28,8 +31,11 @@ export const Route = createFileRoute('/profile')({
   },
   validateSearch: (search: Record<string, unknown>) => ({
     tab:
-      search.tab === 'negocio' || search.tab === 'guia' || search.tab === 'perfil'
-        ? (search.tab as 'perfil' | 'negocio' | 'guia')
+      search.tab === 'negocio' ||
+      search.tab === 'guia' ||
+      search.tab === 'perfil' ||
+      search.tab === 'favoritos'
+        ? (search.tab as ProfileTab)
         : undefined,
   }),
   loader: async ({ context }) => {
@@ -121,10 +127,21 @@ function ProfileContent({
     onError: (error) => alert(error instanceof Error ? error.message : 'No se pudo solicitar'),
   })
   const { tab: tabFromSearch } = Route.useSearch()
-  const [activeTab, setActiveTab] = useState<'perfil' | 'negocio' | 'guia'>(tabFromSearch || 'perfil')
+  const [activeTab, setActiveTab] = useState<ProfileTab>(tabFromSearch || 'perfil')
   useEffect(() => {
     if (tabFromSearch) setActiveTab(tabFromSearch)
   }, [tabFromSearch])
+  const [favoritosQueryFilter, setFavoritosQueryFilter] = useState('')
+  const favoritosQuery = useQuery({
+    queryKey: ['mis-favoritos'],
+    queryFn: () => listMisFavoritosFn(),
+    enabled: activeTab === 'favoritos',
+  })
+  const quitarFavoritoMutation = useMutation({
+    mutationFn: (favoritoId: string) => toggleFavoritoPerfilFn({ data: { favoritoId } }),
+    onSuccess: () => favoritosQuery.refetch(),
+    onError: (e) => alert(e instanceof Error ? e.message : 'No se pudo quitar el favorito'),
+  })
   const [storePrompt, setStorePrompt] = useState('')
   const [aiSuggestions, setAiSuggestions] = useState<{
     promocion: { titulo: string; texto: string }
@@ -318,6 +335,13 @@ function ProfileContent({
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${activeTab === 'negocio' ? 'bg-amber-50 text-amber-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
             >
               <Store size={18} /> Mi Negocio / Tienda
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('favoritos')}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${activeTab === 'favoritos' ? 'bg-amber-50 text-amber-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+            >
+              <Heart size={18} /> Mis Favoritos
             </button>
             <button 
               onClick={() => setActiveTab('guia')}
@@ -700,6 +724,113 @@ function ProfileContent({
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {activeTab === 'favoritos' && (
+          <div className="animate-in fade-in p-6 md:p-8">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-slate-900">Mis Favoritos</h2>
+              <p className="text-gray-500">
+                Personas que guardaste para no perderlas cuando la red crezca. Es privado: ellas no reciben aviso.
+              </p>
+            </div>
+            <input
+              type="search"
+              value={favoritosQueryFilter}
+              onChange={(e) => setFavoritosQueryFilter(e.target.value)}
+              placeholder="Buscar por nombre u oficio..."
+              className="mb-5 w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-amber-400"
+            />
+            {favoritosQuery.isLoading ? (
+              <p className="text-sm text-gray-500">Cargando favoritos...</p>
+            ) : favoritosQuery.isError ? (
+              <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {favoritosQuery.error instanceof Error
+                  ? favoritosQuery.error.message
+                  : 'No se pudieron cargar tus favoritos. ¿Ya corriste el SQL 026?'}
+              </p>
+            ) : (() => {
+              const q = favoritosQueryFilter.trim().toLowerCase()
+              const items = (favoritosQuery.data?.favoritos ?? []).filter((f) => {
+                if (!f || !q) return Boolean(f)
+                const hay = [f.nombre, f.habilidad_empirica, f.estado, f.municipio]
+                  .filter(Boolean)
+                  .join(' ')
+                  .toLowerCase()
+                return hay.includes(q)
+              })
+              if ((favoritosQuery.data?.favoritos ?? []).length === 0) {
+                return (
+                  <div className="rounded-2xl border border-dashed border-rose-200 bg-rose-50/50 px-6 py-10 text-center">
+                    <Heart className="mx-auto text-rose-400" size={28} />
+                    <p className="mt-3 font-semibold text-slate-800">Todavía no tienes favoritos</p>
+                    <p className="mt-1 text-sm text-gray-500">
+                      En cualquier perfil, junto a las estrellas, toca el corazón para guardarlo aquí.
+                    </p>
+                    <Link
+                      to="/"
+                      className="mt-5 inline-flex rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                    >
+                      Explorar la pizarra
+                    </Link>
+                  </div>
+                )
+              }
+              if (items.length === 0) {
+                return <p className="text-sm text-gray-500">Ningún favorito coincide con “{favoritosQueryFilter}”.</p>
+              }
+              return (
+                <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-100">
+                  {items.map((f) =>
+                    f ? (
+                      <li key={f.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                        <Link
+                          to="/u/$userId"
+                          params={{ userId: f.id }}
+                          className="flex min-w-0 flex-1 items-center gap-3"
+                        >
+                          <img
+                            src={f.avatar_url || `https://i.pravatar.cc/80?u=${f.id}`}
+                            alt=""
+                            className="h-12 w-12 rounded-full object-cover"
+                          />
+                          <div className="min-w-0">
+                            <p className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900">
+                              <span className="truncate">{f.nombre || 'Profesional'}</span>
+                              {f.verificado ? <BadgeCheck size={14} className="text-blue-500" /> : null}
+                              {f.es_pro ? (
+                                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                                  PRO
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className="truncate text-sm text-amber-700/90">
+                              {f.habilidad_empirica || 'Profesional'}
+                            </p>
+                            <p className="flex items-center gap-1 text-xs text-gray-500">
+                              <MapPin size={12} />
+                              {[f.municipio, f.estado].filter(Boolean).join(', ') || 'México'}
+                              {f.calificacion_promedio
+                                ? ` · ${Number(f.calificacion_promedio).toFixed(1)}★`
+                                : ''}
+                            </p>
+                          </div>
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={quitarFavoritoMutation.isPending}
+                          onClick={() => quitarFavoritoMutation.mutate(f.id)}
+                          className="rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          Quitar
+                        </button>
+                      </li>
+                    ) : null,
+                  )}
+                </ul>
+              )
+            })()}
           </div>
         )}
 

@@ -144,6 +144,7 @@ function PublicProfilePage() {
               userId={userId}
               promedio={profile.calificacion_promedio}
               total={profile.total_calificaciones}
+              esFavorito={Boolean(relacion?.esFavorito)}
             />
           </div>
 
