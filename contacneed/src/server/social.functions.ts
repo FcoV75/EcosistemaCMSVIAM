@@ -156,7 +156,7 @@ export const getPublicProfileFn = createServerFn({ method: 'GET' })
 export const toggleFavoritoPerfilFn = createServerFn({ method: 'POST' })
   .inputValidator((d: { favoritoId: string }) => d)
   .handler(async ({ data }) => {
-    const user = await requireActiveUser()
+    const { user } = await requireActiveUser()
     const favoritoId = String(data.favoritoId || '').trim()
     if (!isUuid(favoritoId)) throw new Error('Perfil inválido')
     if (favoritoId === user.id) throw new Error('No puedes marcarte a ti mismo como favorito')
@@ -191,7 +191,7 @@ export const toggleFavoritoPerfilFn = createServerFn({ method: 'POST' })
   })
 
 export const listMisFavoritosFn = createServerFn({ method: 'GET' }).handler(async () => {
-  const user = await requireActiveUser()
+  const { user } = await requireActiveUser()
   const supabase = createSupabaseAdminClient()
 
   const { data: rows, error } = await supabase
