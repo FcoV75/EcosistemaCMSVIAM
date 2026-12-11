@@ -99,18 +99,28 @@ export const getPublicProfileFn = createServerFn({ method: 'GET' })
       Date.now() - new Date(profile.ultima_conexion).getTime() < ONLINE_WINDOW_MS
 
     let esContacto = false
+    let esFavorito = false
     let solicitudPendiente: 'amistad' | 'servicio' | null = null
     if (viewer?.id && viewer.id !== userId) {
       esContacto = await sonContactos(supabase, viewer.id, userId)
-      const { data: pending } = await supabase
-        .from('solicitudes_contacto')
-        .select('tipo')
-        .eq('solicitante_id', viewer.id)
-        .eq('destinatario_id', userId)
-        .eq('estatus', 'pendiente')
-        .limit(5)
+      const [{ data: pending }, { data: fav }] = await Promise.all([
+        supabase
+          .from('solicitudes_contacto')
+          .select('tipo')
+          .eq('solicitante_id', viewer.id)
+          .eq('destinatario_id', userId)
+          .eq('estatus', 'pendiente')
+          .limit(5),
+        supabase
+          .from('favoritos_perfil')
+          .select('id')
+          .eq('usuario_id', viewer.id)
+          .eq('favorito_id', userId)
+          .maybeSingle(),
+      ])
       if (pending?.some((p) => p.tipo === 'servicio')) solicitudPendiente = 'servicio'
       else if (pending?.some((p) => p.tipo === 'amistad')) solicitudPendiente = 'amistad'
+      esFavorito = Boolean(fav?.id)
     }
 
     return {
@@ -136,11 +146,98 @@ export const getPublicProfileFn = createServerFn({ method: 'GET' })
       negocio: negocio ?? null,
       relacion: {
         esContacto,
+        esFavorito,
         solicitudPendiente,
         puedeChatear: esContacto,
       },
     }
   })
+
+export const toggleFavoritoPerfilFn = createServerFn({ method: 'POST' })
+  .inputValidator((d: { favoritoId: string }) => d)
+  .handler(async ({ data }) => {
+    const user = await requireActiveUser()
+    const favoritoId = String(data.favoritoId || '').trim()
+    if (!isUuid(favoritoId)) throw new Error('Perfil inválido')
+    if (favoritoId === user.id) throw new Error('No puedes marcarte a ti mismo como favorito')
+
+    const supabase = createSupabaseAdminClient()
+    const { data: existing } = await supabase
+      .from('favoritos_perfil')
+      .select('id')
+      .eq('usuario_id', user.id)
+      .eq('favorito_id', favoritoId)
+      .maybeSingle()
+
+    if (existing?.id) {
+      const { error } = await supabase.from('favoritos_perfil').delete().eq('id', existing.id)
+      if (error) throw new Error(error.message)
+      return { ok: true as const, esFavorito: false }
+    }
+
+    const { data: target } = await supabase
+      .from('perfiles')
+      .select('id, bloqueado')
+      .eq('id', favoritoId)
+      .maybeSingle()
+    if (!target || target.bloqueado) throw new Error('Ese perfil no está disponible')
+
+    const { error } = await supabase.from('favoritos_perfil').insert({
+      usuario_id: user.id,
+      favorito_id: favoritoId,
+    })
+    if (error) throw new Error(error.message)
+    return { ok: true as const, esFavorito: true }
+  })
+
+export const listMisFavoritosFn = createServerFn({ method: 'GET' }).handler(async () => {
+  const user = await requireActiveUser()
+  const supabase = createSupabaseAdminClient()
+
+  const { data: rows, error } = await supabase
+    .from('favoritos_perfil')
+    .select('favorito_id, created_at')
+    .eq('usuario_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(200)
+
+  if (error) throw new Error(error.message)
+  const ids = (rows ?? []).map((r) => r.favorito_id).filter(Boolean)
+  if (ids.length === 0) return { favoritos: [] as const }
+
+  const { data: perfiles, error: perfilesError } = await supabase
+    .from('perfiles')
+    .select(
+      'id, nombre, estado, municipio, habilidad_empirica, avatar_url, es_pro, verificado, bloqueado, calificacion_promedio, total_calificaciones',
+    )
+    .in('id', ids)
+    .eq('bloqueado', false)
+
+  if (perfilesError) throw new Error(perfilesError.message)
+
+  const byId = new Map((perfiles ?? []).map((p) => [p.id, p]))
+  const favoritos = (rows ?? [])
+    .map((row) => {
+      const p = byId.get(row.favorito_id)
+      if (!p) return null
+      return {
+        id: p.id,
+        nombre: p.nombre,
+        estado: p.estado,
+        municipio: p.municipio,
+        habilidad_empirica: p.habilidad_empirica,
+        avatar_url: resolveAvatarUrl(p.avatar_url, p.id, p.nombre),
+        es_pro: Boolean(p.es_pro),
+        verificado: Boolean(p.verificado),
+        calificacion_promedio: p.calificacion_promedio,
+        total_calificaciones: p.total_calificaciones,
+        favorito_desde: row.created_at,
+      }
+    })
+    .filter(Boolean)
+
+  return { favoritos }
+})
 
 export const searchProfilesFn = createServerFn({ method: 'GET' })
   .inputValidator((d: { query: string; estado?: string }) => d)

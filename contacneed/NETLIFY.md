@@ -77,6 +77,10 @@ Para **Círculo CMS-Plus Membresías** (créditos, círculo de cuidado y PRO des
 
 `contacneed/supabase/migrations/016_cms_plus_membresias.sql`
 
+Para **Mis Favoritos** (corazón en perfiles públicos + pestaña en `/profile?tab=favoritos`), ejecuta:
+
+`contacneed/supabase/migrations/026_favoritos_perfil.sql`
+
 ## Correos (registro, recuperación y privilegios)
 
 Con `RESEND_API_KEY`, ContacNeed envía por Resend (mismo remitente unificado):
