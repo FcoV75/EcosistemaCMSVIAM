@@ -845,9 +845,9 @@ function ProfileContent({
         {activeTab === 'guia' && (
           <div className="p-6 md:p-8 animate-in fade-in">
             <div className="mb-8">
-              <h2 className="text-2xl font-bold text-slate-900">Guía de uso ContacNeed</h2>
+              <h2 className="text-2xl font-bold text-slate-900">Guía de uso del ecosistema</h2>
               <p className="text-gray-500">
-                Ventajas y funciones de la red — pizarra, tienda, PRO, Contador Privado, expediente, Grupos y más — con un consejo adaptado a tu perfil.
+                ContacNeed, PRO, CMS-Plus, Vida Diaria, Contador, expediente, favoritos y más — con un consejo adaptado a tu perfil.
               </p>
             </div>
             <SmartGuidePanel />
