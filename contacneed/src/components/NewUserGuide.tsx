@@ -171,17 +171,17 @@ export function SmartGuidePanel() {
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
         <div className="mb-2 flex items-center gap-2 font-bold text-amber-900">
           <Sparkles size={18} />
-          Guía de uso · ContacNeed
+          Guía de uso · Ecosistema CMS VIAM
         </div>
         <p className="text-sm text-amber-950/90">
           {guideQuery.isLoading
             ? 'Generando recomendación...'
             : guideQuery.data?.tip ??
-              'Completa tu perfil, publica en la pizarra y usa tienda, chat PRO, Contador Privado o Expediente según tu oficio.'}
+              'Completa tu perfil, publica en la pizarra y elige PRO (clientes) o CMS-Plus (salud + Plus digital) según tu necesidad.'}
         </p>
         <p className="mt-2 text-xs text-amber-900/70">
-          Tip: en el menú lateral abre «Guía de uso» cuando quieras repasar. En Escuela de principios está el curso «Círculo
-          CMS-Plus Membresías».
+          Tip: repasa esta guía cuando quieras. En Escuela está «Círculo CMS-Plus Membresías». Vida Diaria suma hábitos y
+          calma al ecosistema.
         </p>
       </div>
 

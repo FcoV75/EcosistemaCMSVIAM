@@ -3,7 +3,7 @@ window.CURSO_SLIDES = [
     etapa: "Portada",
     kicker: "CMS VIAM · Zoom listo",
     title: "Círculo CMS-Plus Membresías",
-    text: "Cuatro niveles. Un club de salud física, mental y expansión económica. El Plus integra Nexus, ContacNeed, IA VIAM y Video Diamante.",
+    text: "Cuatro niveles. Un club de salud física, mental y expansión económica. El Plus integra Nexus, ContacNeed PRO, IA VIAM, Video Diamante y el puente a Vida Diaria.",
     note: "Curso para presentar en Zoom: 45–60 min. No es pirámide: el valor está en el cuidado y en el Plus digital.",
     image: "/cursos-assets/circulo-cms-plus-membresias/01-portada-cms-plus.png",
     alt: "Gracias y ecosistema CMS"
@@ -27,11 +27,20 @@ window.CURSO_SLIDES = [
     alt: "Resumen de niveles"
   },
   {
+    etapa: "Diagnóstico",
+    kicker: "Antes del precio",
+    title: "¿PRO o CMS-Plus? Elige según el dolor",
+    text: "Faltan clientes y cierre → ContacNeed PRO ($300/mes). Quiere salud familiar + créditos + Plus digital completo → Círculo CMS-Plus. Nunca empujes el club si solo necesita la red de oficios.",
+    note: "Frase Zoom: ‘Te recomiendo la puerta que sí resuelve tu dolor de hoy’.",
+    image: "/cursos-assets/circulo-cms-plus-membresias/04-contacneed.jpg",
+    alt: "Diagnóstico comercial"
+  },
+  {
     etapa: "Plus",
     kicker: "Qué incluye el Plus",
-    title: "Cuatro herramientas, una membresía",
-    text: "Sincronía Nexus (calma y bitácora), ContacNeed PRO (red y oficios), IA VIAM (orientación práctica) y Video Diamante (clips de marca).",
-    note: "El paciente deja de pagar apps sueltas: el Círculo las abre juntas según el nivel.",
+    title: "Herramientas del ecosistema, una membresía",
+    text: "Sincronía Nexus (calma), ContacNeed PRO (red y oficios), IA VIAM, Video Diamante (clips) y puente a Vida Diaria (hábitos). El paciente deja de pagar apps sueltas.",
+    note: "El Círculo las abre juntas según el nivel. Vida Diaria refuerza constancia diaria.",
     image: "/cursos-assets/circulo-cms-plus-membresias/04-contacneed.jpg",
     alt: "ContacNeed y ecosistema"
   },
@@ -39,7 +48,7 @@ window.CURSO_SLIDES = [
     etapa: "ContacNeed",
     kicker: "Ventaja estrella",
     title: "ContacNeed: red de oficios que vende confianza",
-    text: "Pizarra nacional, filtro por 32 estados, tienda, estrellas, chat PRO, Maps y compartir a WhatsApp. No son likes vacíos: son clientes cercanos.",
+    text: "Pizarra nacional, filtro por 32 estados, tienda, estrellas, chat PRO, Maps, favoritos privados, formato N/S/U, enlaces activos y compartir multi-red.",
     note: "Mensaje Zoom: ‘Gratis te deja existir. PRO (incluido en CMS-Plus) te deja cerrar’.",
     image: "/cursos-assets/circulo-cms-plus-membresias/tour-contacneed-red.jpg",
     alt: "Profesional mexicano en ContacNeed"
@@ -57,7 +66,7 @@ window.CURSO_SLIDES = [
     etapa: "ContacNeed",
     kicker: "Salud profesional",
     title: "Expediente clínico normativo",
-    text: "Médicos y paramédicos: historia clínica NOM-004, notas selladas, audio de consulta y separación Miembros / No miembros. Cada profesional en su cuenta.",
+    text: "Médicos y paramédicos: historia clínica NOM-004, notas selladas, justificantes, referencias, audio de consulta y separación Miembros / No miembros.",
     note: "Cuota según nivel CMS-Plus. No sustituye criterio clínico: ordena el expediente.",
     image: "/cursos-assets/circulo-cms-plus-membresias/tour-expediente-clinico.jpg",
     alt: "Expediente clínico profesional"
@@ -70,6 +79,15 @@ window.CURSO_SLIDES = [
     note: "Solo PRO / CMS-Plus. Coordinación clara sin perder mensajes en el celular personal.",
     image: "/cursos-assets/circulo-cms-plus-membresias/tour-grupos-proyecto.jpg",
     alt: "Equipos y proyectos ContacNeed"
+  },
+  {
+    etapa: "Vida Diaria",
+    kicker: "Quinto pilar",
+    title: "Vida Diaria: hábitos que sostienen el resultado",
+    text: "App hermana de calma y constancia. Complementa Nexus y ContacNeed. Desde ContacNeed Admin se pueden otorgar cortesías PRO estratégicas a personas clave.",
+    note: "En Zoom: ‘Visibilidad sin hábitos es fuego de paja. Vida Diaria sostiene el día a día’.",
+    image: "/cursos-assets/circulo-cms-plus-membresias/03-nexus.jpg",
+    alt: "Calma y hábitos Vida Diaria"
   },
   {
     etapa: "1",
@@ -174,8 +192,8 @@ window.CURSO_SLIDES = [
     etapa: "Cierre",
     kicker: "Invitación",
     title: "Entra al Círculo",
-    text: "Elige tu nivel en ContacNeed → Círculo CMS-Plus. Activa insignia, créditos, beneficiarios y citas. El club crece cuidando, no reclutando.",
-    note: "Cierra Zoom con Q&A: precios, ContacNeed (tienda, Contador, Expediente, Grupos), Plus digital y Calendly.",
+    text: "Elige tu nivel en ContacNeed → Círculo CMS-Plus. Activa insignia, créditos, beneficiarios y citas. Si solo necesitas oficios, empieza en PRO. El club crece cuidando, no reclutando.",
+    note: "Cierra Zoom con Q&A: PRO vs Plus, ContacNeed (favoritos, Contador, Expediente, Grupos), Vida Diaria, Calendly.",
     image: "/cursos-assets/circulo-cms-plus-membresias/01-portada-cms-plus.png",
     alt: "Cierre CMS-Plus"
   }
