@@ -77,7 +77,7 @@
     <section class="panel">
       <h2>Audio de Bienvenida</h2>
       <p>Bienvenida a Sincronía Nexus y un breve ejemplo de cómo funciona el filtro de sincronía.</p>
-      <audio controls controlsList="nodownload" preload="none" style="width:min(520px,100%);">
+      <audio id="nexus-bienvenida" controls controlsList="nodownload" preload="none" style="width:min(520px,100%);">
         <source src="https://res.cloudinary.com/dgkruw6n7/video/upload/v1776275042/FiltroNexus_svismd.mp3" type="audio/mpeg" />
         Tu navegador no soporta reproducción de audio integrada.
       </audio>
@@ -192,7 +192,6 @@
       </div>
       <p>Escucha tu muestra: una pieza instrumental del catálogo con la frecuencia terapéutica en <strong>segundo plano</strong> (bajo volumen) para tu subconsciente. Duración de muestra: <strong>2 minutos</strong>.</p>
       <audio id="custom-frequency-player" controls controlsList="nodownload" preload="none" style="width:min(520px,100%); margin-bottom: 1rem;">
-        <source src="/Assets/Audio/muestra-frecuencia.mp3" type="audio/mpeg" />
         Tu navegador no soporta reproducción de audio integrada.
       </audio>
       <div id="freq-nota-publica" style="display:none; font-size:0.92rem; color:#cbd5e1; line-height:1.6; margin-bottom:1rem; padding:1rem; border-radius:8px; background:rgba(0,0,0,0.25); border:1px solid var(--line);"></div>
@@ -200,6 +199,10 @@
       <script src="/Assets/nexus-platica.js"></script>
       <script>
         const fp = document.getElementById('custom-frequency-player');
+        const muestraCatalogo = document.querySelector('#nexus-bienvenida source');
+        if (fp && muestraCatalogo && muestraCatalogo.src) {
+          fp.src = muestraCatalogo.src;
+        }
         if (fp) {
           let muestraAudioCerrada = false;
           fp.addEventListener('timeupdate', () => {

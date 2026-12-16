@@ -320,19 +320,6 @@ expresar tus sentimientos mas profundos.'>Ver sinopsis</button>
     });
   </script>
 
-    <audio id="bg-music" src="https://cdn.pixabay.com/audio/2022/10/25/audio_517454949a.mp3" loop preload="auto"></audio>
-    <script>
-      // Autoplay music on user interaction
-      document.body.addEventListener('click', function() {
-        const music = document.getElementById('bg-music');
-        if (music && music.paused) {
-          music.volume = 0.3;
-          music.play().catch(e => console.log('Audio autoplay prevented'));
-        }
-      }, {once: true});
-    </script>
-
-
   <dialog id="reading-modal" style="background: #111; color: #eee; border: 1px solid var(--edge); border-radius: 12px; padding: 2rem; width: 90vw; max-width: 800px; max-height: 80vh; overflow-y: auto;">
     <h3 id="reading-title" style="color: var(--accent);"></h3>
     <div id="reading-content" style="font-family: serif; font-size: 1.1rem; line-height: 1.8; text-align: justify; margin-bottom: 2rem;">

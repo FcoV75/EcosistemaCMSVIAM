@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AvisosRouteImport } from './routes/avisos'
+import { Route as CirculoCmsPlusRouteImport } from './routes/circulo-cms-plus'
 import { Route as EscuelaRouteImport } from './routes/escuela'
+import { Route as ExpedienteClinicoRouteImport } from './routes/expediente-clinico'
 import { Route as GruposRouteImport } from './routes/grupos'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MensajesRouteImport } from './routes/mensajes'
@@ -22,8 +24,6 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RadioRouteImport } from './routes/radio'
 import { Route as RegistroRouteImport } from './routes/registro'
 import { Route as TerminosRouteImport } from './routes/terminos'
-import { Route as CirculoCmsPlusRouteImport } from './routes/circulo-cms-plus'
-import { Route as ExpedienteClinicoRouteImport } from './routes/expediente-clinico'
 import { Route as TuContadorPrivadoRouteImport } from './routes/tu-contador-privado'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth/confirm'
@@ -49,9 +49,19 @@ const AvisosRoute = AvisosRouteImport.update({
   path: '/avisos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CirculoCmsPlusRoute = CirculoCmsPlusRouteImport.update({
+  id: '/circulo-cms-plus',
+  path: '/circulo-cms-plus',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EscuelaRoute = EscuelaRouteImport.update({
   id: '/escuela',
   path: '/escuela',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExpedienteClinicoRoute = ExpedienteClinicoRouteImport.update({
+  id: '/expediente-clinico',
+  path: '/expediente-clinico',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GruposRoute = GruposRouteImport.update({
@@ -97,16 +107,6 @@ const RegistroRoute = RegistroRouteImport.update({
 const TerminosRoute = TerminosRouteImport.update({
   id: '/terminos',
   path: '/terminos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CirculoCmsPlusRoute = CirculoCmsPlusRouteImport.update({
-  id: '/circulo-cms-plus',
-  path: '/circulo-cms-plus',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExpedienteClinicoRoute = ExpedienteClinicoRouteImport.update({
-  id: '/expediente-clinico',
-  path: '/expediente-clinico',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TuContadorPrivadoRoute = TuContadorPrivadoRouteImport.update({
@@ -159,7 +159,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/avisos': typeof AvisosRoute
+  '/circulo-cms-plus': typeof CirculoCmsPlusRoute
   '/escuela': typeof EscuelaRouteWithChildren
+  '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/grupos': typeof GruposRouteWithChildren
   '/login': typeof LoginRoute
   '/mensajes': typeof MensajesRouteWithChildren
@@ -169,8 +171,6 @@ export interface FileRoutesByFullPath {
   '/radio': typeof RadioRoute
   '/registro': typeof RegistroRoute
   '/terminos': typeof TerminosRoute
-  '/circulo-cms-plus': typeof CirculoCmsPlusRoute
-  '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/tu-contador-privado': typeof TuContadorPrivadoRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -185,7 +185,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/avisos': typeof AvisosRoute
+  '/circulo-cms-plus': typeof CirculoCmsPlusRoute
   '/escuela': typeof EscuelaRouteWithChildren
+  '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/grupos': typeof GruposRouteWithChildren
   '/login': typeof LoginRoute
   '/mensajes': typeof MensajesRouteWithChildren
@@ -195,8 +197,6 @@ export interface FileRoutesByTo {
   '/radio': typeof RadioRoute
   '/registro': typeof RegistroRoute
   '/terminos': typeof TerminosRoute
-  '/circulo-cms-plus': typeof CirculoCmsPlusRoute
-  '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/tu-contador-privado': typeof TuContadorPrivadoRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -212,7 +212,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/avisos': typeof AvisosRoute
+  '/circulo-cms-plus': typeof CirculoCmsPlusRoute
   '/escuela': typeof EscuelaRouteWithChildren
+  '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/grupos': typeof GruposRouteWithChildren
   '/login': typeof LoginRoute
   '/mensajes': typeof MensajesRouteWithChildren
@@ -222,8 +224,6 @@ export interface FileRoutesById {
   '/radio': typeof RadioRoute
   '/registro': typeof RegistroRoute
   '/terminos': typeof TerminosRoute
-  '/circulo-cms-plus': typeof CirculoCmsPlusRoute
-  '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/tu-contador-privado': typeof TuContadorPrivadoRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -240,7 +240,9 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/avisos'
+    | '/circulo-cms-plus'
     | '/escuela'
+    | '/expediente-clinico'
     | '/grupos'
     | '/login'
     | '/mensajes'
@@ -250,8 +252,6 @@ export interface FileRouteTypes {
     | '/radio'
     | '/registro'
     | '/terminos'
-    | '/circulo-cms-plus'
-    | '/expediente-clinico'
     | '/tu-contador-privado'
     | '/auth/callback'
     | '/auth/confirm'
@@ -266,7 +266,9 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/avisos'
+    | '/circulo-cms-plus'
     | '/escuela'
+    | '/expediente-clinico'
     | '/grupos'
     | '/login'
     | '/mensajes'
@@ -276,8 +278,6 @@ export interface FileRouteTypes {
     | '/radio'
     | '/registro'
     | '/terminos'
-    | '/circulo-cms-plus'
-    | '/expediente-clinico'
     | '/tu-contador-privado'
     | '/auth/callback'
     | '/auth/confirm'
@@ -292,7 +292,9 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/avisos'
+    | '/circulo-cms-plus'
     | '/escuela'
+    | '/expediente-clinico'
     | '/grupos'
     | '/login'
     | '/mensajes'
@@ -302,8 +304,6 @@ export interface FileRouteTypes {
     | '/radio'
     | '/registro'
     | '/terminos'
-    | '/circulo-cms-plus'
-    | '/expediente-clinico'
     | '/tu-contador-privado'
     | '/auth/callback'
     | '/auth/confirm'
@@ -319,7 +319,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   AvisosRoute: typeof AvisosRoute
+  CirculoCmsPlusRoute: typeof CirculoCmsPlusRoute
   EscuelaRoute: typeof EscuelaRouteWithChildren
+  ExpedienteClinicoRoute: typeof ExpedienteClinicoRoute
   GruposRoute: typeof GruposRouteWithChildren
   LoginRoute: typeof LoginRoute
   MensajesRoute: typeof MensajesRouteWithChildren
@@ -329,8 +331,6 @@ export interface RootRouteChildren {
   RadioRoute: typeof RadioRoute
   RegistroRoute: typeof RegistroRoute
   TerminosRoute: typeof TerminosRoute
-  CirculoCmsPlusRoute: typeof CirculoCmsPlusRoute
-  ExpedienteClinicoRoute: typeof ExpedienteClinicoRoute
   TuContadorPrivadoRoute: typeof TuContadorPrivadoRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
@@ -361,11 +361,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AvisosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/circulo-cms-plus': {
+      id: '/circulo-cms-plus'
+      path: '/circulo-cms-plus'
+      fullPath: '/circulo-cms-plus'
+      preLoaderRoute: typeof CirculoCmsPlusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/escuela': {
       id: '/escuela'
       path: '/escuela'
       fullPath: '/escuela'
       preLoaderRoute: typeof EscuelaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/expediente-clinico': {
+      id: '/expediente-clinico'
+      path: '/expediente-clinico'
+      fullPath: '/expediente-clinico'
+      preLoaderRoute: typeof ExpedienteClinicoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/grupos': {
@@ -429,20 +443,6 @@ declare module '@tanstack/react-router' {
       path: '/terminos'
       fullPath: '/terminos'
       preLoaderRoute: typeof TerminosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/circulo-cms-plus': {
-      id: '/circulo-cms-plus'
-      path: '/circulo-cms-plus'
-      fullPath: '/circulo-cms-plus'
-      preLoaderRoute: typeof CirculoCmsPlusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/expediente-clinico': {
-      id: '/expediente-clinico'
-      path: '/expediente-clinico'
-      fullPath: '/expediente-clinico'
-      preLoaderRoute: typeof ExpedienteClinicoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tu-contador-privado': {
@@ -561,7 +561,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   AvisosRoute: AvisosRoute,
+  CirculoCmsPlusRoute: CirculoCmsPlusRoute,
   EscuelaRoute: EscuelaRouteWithChildren,
+  ExpedienteClinicoRoute: ExpedienteClinicoRoute,
   GruposRoute: GruposRouteWithChildren,
   LoginRoute: LoginRoute,
   MensajesRoute: MensajesRouteWithChildren,
@@ -571,8 +573,6 @@ const rootRouteChildren: RootRouteChildren = {
   RadioRoute: RadioRoute,
   RegistroRoute: RegistroRoute,
   TerminosRoute: TerminosRoute,
-  CirculoCmsPlusRoute: CirculoCmsPlusRoute,
-  ExpedienteClinicoRoute: ExpedienteClinicoRoute,
   TuContadorPrivadoRoute: TuContadorPrivadoRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,
@@ -582,3 +582,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

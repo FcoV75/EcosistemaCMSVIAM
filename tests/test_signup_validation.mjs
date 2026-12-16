@@ -96,7 +96,11 @@ assert.equal(onbProfSin.ok, false)
 assert.match(onbProfSin.error, /cédula|Oficio/i)
 
 const antes = new Date(ONBOARDING_OFICIO_DESDE_MS - 86_400_000).toISOString()
-const despues = new Date(ONBOARDING_OFICIO_DESDE_MS + 86_400_000).toISOString()
+// Un día después del corte (22 oct 2026) ya quedó fuera de la ventana de 48 h.
+// La alta nueva tiene que seguir siendo reciente para que el caso siga siendo verdadero.
+const despues = new Date(
+  Math.max(Date.now() - 60 * 60 * 1000, ONBOARDING_OFICIO_DESDE_MS + 60 * 1000),
+).toISOString()
 
 // Sin fecha o anterior a #87: la cuenta ya existía. No se reabre el formulario.
 assert.equal(perfilNecesitaOnboarding({ tipo_miembro: null }), false)
