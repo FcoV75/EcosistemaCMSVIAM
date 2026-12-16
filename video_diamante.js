@@ -1265,6 +1265,90 @@ async function usarVozComoAudio() {
     $("#status-voz-estudio").textContent = "Locución en el riel 1. El MP3 o MIDI de fondo no se toca.";
 }
 
+function esperarAbortable(ms, signal) {
+    if (signal?.aborted) return Promise.resolve(false);
+    return new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(!signal?.aborted), Math.max(0, Number(ms) || 0));
+        if (!signal) return;
+        signal.addEventListener("abort", () => {
+            clearTimeout(timer);
+            resolve(false);
+        }, { once: true });
+    });
+}
+
+/** La IA privada filma fuera del tope de ~60 s. Este bucle consulta el estado y, si no llega, sigue la cascada. */
+async function consultarEstadoIaPrivada(meta, signal) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort("timeout"), 15000);
+    const onAbort = () => ctrl.abort("cancel");
+    if (signal) {
+        if (signal.aborted) ctrl.abort("cancel");
+        else signal.addEventListener("abort", onAbort, { once: true });
+    }
+    try {
+        await ensureAccessToken();
+        const respuesta = await fetch("/.netlify/functions/estudio-clip-ia", {
+            method: "POST",
+            headers: authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+                trabajo_id: meta.trabajo_id,
+                iniciado_en: meta.iniciado_en,
+                sello: meta.sello,
+            }),
+            signal: ctrl.signal,
+        });
+        const data = await parseJsonSeguro(respuesta);
+        return { ok: respuesta.ok && !data?.error, data };
+    } catch (err) {
+        const cancelado = signal?.aborted || ctrl.signal.reason === "cancel";
+        if (cancelado) {
+            return { ok: false, data: { error: "Generación de clip cancelada (nueva solicitud)." } };
+        }
+        return { ok: false, data: { transitorio: true } };
+    } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+    }
+}
+
+async function completarClipIaPrivada(meta, { duracionSeg, status, signal, bodyClip, onStatus }) {
+    const iniciado = Number(meta.iniciado_en) || Date.now();
+    const topePedido = Number(meta.tope_ms);
+    const tope = Number.isFinite(topePedido)
+        ? Math.min(300000, Math.max(60000, topePedido))
+        : 270000;
+    while (Date.now() - iniciado < tope) {
+        const queda = tope - (Date.now() - iniciado);
+        const sigue = await esperarAbortable(Math.min(4000, Math.max(700, queda)), signal);
+        if (!sigue) {
+            return { ok: false, data: { error: "Generación de clip cancelada (nueva solicitud)." } };
+        }
+        if (status) {
+            const seg = Math.max(1, Math.round((Date.now() - iniciado) / 1000));
+            status.textContent = `Filmando con la IA privada… (${seg} s)`;
+        }
+        const consulta = await consultarEstadoIaPrivada(meta, signal);
+        const st = consulta.data || {};
+        if (/cancelad/i.test(String(st.error || ""))) return { ok: false, data: st };
+        if (st.estado === "listo" && (st.video_base64 || st.video_url)) return { ok: true, data: st };
+        if (st.usar_respaldo) break;
+    }
+    if (status) status.textContent = `La IA privada no alcanzó. Siguiendo con Gemini (${duracionSeg} s)…`;
+    return fetchEstudio("/estudio/clip", {
+        ...bodyClip,
+        saltar_ia_privada: true,
+        trabajo_id: meta.trabajo_id,
+        continuacion: meta.continuacion,
+        continuacion_exp: meta.continuacion_exp,
+    }, {
+        timeoutMs: 70000,
+        signal,
+        abortErrorMsg: "Generación de clip cancelada (nueva solicitud).",
+        onStatus,
+    });
+}
+
 async function generarClipIA() {
     if (!puedeUsarClip()) return;
     const prompt = $("#estudio-prompt-clip")?.value?.trim();
@@ -1301,8 +1385,10 @@ async function generarClipIA() {
     try {
         let d = null;
         // Streaming Netlify ~60s: timeout cliente 70s. Reintento con modo fiable + placa.
+        // El segundo intento no vuelve a encolar la IA privada (ya se esperó el tope).
         for (let intento = 0; intento < 2; intento += 1) {
             const bodyClip = { prompt, duracionSeg, modo: intento ? "fiable" : "normal" };
+            if (intento > 0) bodyClip.saltar_ia_privada = true;
             if (clipEstudioPlacaB64) {
                 bodyClip.imagen_base64 = clipEstudioPlacaB64;
                 bodyClip.mime = clipEstudioPlacaMime;
@@ -1314,23 +1400,39 @@ async function generarClipIA() {
             } else if (intento && status) {
                 status.textContent = `Reintento fiable del clip (${duracionSeg} s)…`;
             }
-            const { ok, data } = await fetchEstudio("/estudio/clip", bodyClip, {
+            const onStatusClip = (st) => {
+                if (gen !== clipEstudioGen || !status || !st) return;
+                if (st.type === "status" && st.msg) status.textContent = st.msg;
+                else if (st.type === "ping") status.textContent = `Creando clip de ${duracionSeg} s… (sigue activo)`;
+            };
+            const primera = await fetchEstudio("/estudio/clip", bodyClip, {
                 timeoutMs: 70000,
                 signal: abortLocal.signal,
                 abortErrorMsg: "Generación de clip cancelada (nueva solicitud).",
-                onStatus: (st) => {
-                    if (gen !== clipEstudioGen || !status || !st) return;
-                    if (st.type === "status" && st.msg) status.textContent = st.msg;
-                    else if (st.type === "ping") status.textContent = `Creando clip de ${duracionSeg} s… (sigue activo)`;
-                }
+                onStatus: onStatusClip,
             });
             if (gen !== clipEstudioGen) return;
+            let ok = primera.ok;
+            let data = primera.data;
+            if (ok && data?.pendiente && data.trabajo_id && !data.video_base64 && !data.video_url) {
+                if (status) status.textContent = `Filmando con la IA privada (${duracionSeg} s)…`;
+                const seguido = await completarClipIaPrivada(data, {
+                    duracionSeg,
+                    status,
+                    signal: abortLocal.signal,
+                    bodyClip,
+                    onStatus: onStatusClip,
+                });
+                if (gen !== clipEstudioGen) return;
+                ok = seguido.ok;
+                data = seguido.data;
+            }
             // Si llegó placa en respuesta de error parcial, guardarla para el reintento.
             if (data?.imagen_base64 && !clipEstudioPlacaB64) {
                 clipEstudioPlacaB64 = data.imagen_base64;
                 clipEstudioPlacaMime = data.mime || "image/jpeg";
             }
-            if (ok && !data?.error) {
+            if (ok && !data?.error && !data?.pendiente) {
                 d = data;
                 break;
             }

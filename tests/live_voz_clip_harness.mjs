@@ -272,11 +272,64 @@ async function probarClip(handler) {
     duracionSeg: 8,
   };
   try {
-    const { status, events, result } = await invokeNdjson(handler, {
+    const primera = await invokeNdjson(handler, {
       prompt,
       duracionSeg: 8,
       preferProveedor: 'fal',
     });
+    let { status, events, result } = primera;
+    if (result?.pendiente && result.trabajo_id && result.sello) {
+      const tope = Number(result.tope_ms) || 270000;
+      const inicio = Number(result.iniciado_en) || Date.now();
+      const { consultarClipIaPrivada } = await import('../netlify/functions/lib/estudio-ia-privada.mjs');
+      while (Date.now() - inicio < tope + 20000) {
+        await esperar(4000);
+        const consulta = await consultarClipIaPrivada({
+          trabajoId: result.trabajo_id,
+          iniciadoEn: result.iniciado_en,
+          sello: result.sello,
+        });
+        if (consulta.accion === 'video') {
+          result = {
+            success: true,
+            tipo: 'video',
+            actuacion: true,
+            fuente: consulta.fuente || 'ia-privada',
+            mime: consulta.mime,
+            duracionSeg: consulta.duracionSeg,
+            aviso: 'Clip nativo con la IA privada.',
+          };
+          break;
+        }
+        if (consulta.accion !== 'esperar') {
+          const cascada = await invokeNdjson(handler, {
+            prompt,
+            duracionSeg: 8,
+            saltar_ia_privada: true,
+            trabajo_id: result.trabajo_id,
+            continuacion: result.continuacion,
+            continuacion_exp: result.continuacion_exp,
+          });
+          status = cascada.status;
+          events = cascada.events;
+          result = cascada.result;
+          break;
+        }
+      }
+      if (result?.pendiente) {
+        const cascada = await invokeNdjson(handler, {
+          prompt,
+          duracionSeg: 8,
+          saltar_ia_privada: true,
+          trabajo_id: result.trabajo_id,
+          continuacion: result.continuacion,
+          continuacion_exp: result.continuacion_exp,
+        });
+        status = cascada.status;
+        events = cascada.events;
+        result = cascada.result;
+      }
+    }
     const safeEvents = events.map((e) => (
       e.type === 'result'
         ? {

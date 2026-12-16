@@ -12,6 +12,8 @@ delete process.env.VIDU_KEY;
 delete process.env.FAL_KEY;
 delete process.env.FAL_API_KEY;
 delete process.env.REPLICATE_API_TOKEN;
+delete process.env.IA_PRIVADA_URL;
+delete process.env.IA_PRIVADA_CLAVE;
 
 const {
   planIntentosClip,
@@ -36,13 +38,25 @@ assert.ok(BUDGET_CLIP_MS < 58000, `budget ${BUDGET_CLIP_MS}`);
 assert.ok(FORCE_FLUSH_MS > SOFT_DEADLINE_MS, 'force después de soft');
 assert.ok(BUDGET_CLIP_MS >= SOFT_DEADLINE_MS, 'budget >= soft');
 
-// Gemini primero, Fal al final. La placa no es un paso de esta lista.
+// Sin IA privada la cascada actual no cambia: Gemini primero, Fal al final.
 const orden = planIntentosClip({
   tieneVeo: true, tieneVidu: true, tieneFal: true,
 });
 assert.deepEqual(orden, ['veo-t2v', 'vidu-i2v', 'vidu-t2v', 'fal-i2v', 'fal-t2v']);
 assert.equal(orden[0], 'veo-t2v');
 assert.equal(orden.at(-1), 'fal-t2v');
+
+// Con IA privada: ella primero y Fal sigue al final. La placa no es un paso de esta lista.
+const ordenIa = planIntentosClip({
+  tieneIa: true, tieneVeo: true, tieneVidu: true, tieneFal: true,
+});
+assert.deepEqual(ordenIa, ['ia-privada', 'veo-t2v', 'vidu-i2v', 'vidu-t2v', 'fal-i2v', 'fal-t2v']);
+assert.equal(ordenIa[0], 'ia-privada');
+assert.equal(ordenIa.at(-1), 'fal-t2v');
+assert.deepEqual(
+  planIntentosClip({ tieneIa: true, tieneVeo: true, tieneVidu: true, tieneFal: true, omitVeo: true }),
+  ['ia-privada', 'vidu-i2v', 'vidu-t2v', 'fal-i2v', 'fal-t2v'],
+);
 
 const sinGemini = planIntentosClip({
   tieneVeo: true, tieneVidu: true, tieneFal: true, omitVeo: true,
@@ -83,6 +97,7 @@ assert.equal(presupuestoPasoClip('fal-i2v', 12000), 0);
 assert.equal(presupuestoPasoClip('fal-t2v', 12000), 0);
 assert.equal(presupuestoPasoClip('vidu-t2v', 20000), 12000);
 assert.equal(presupuestoPasoClip('desconocido', 80000), 0);
+assert.equal(presupuestoPasoClip('ia-privada', 54000), 0);
 
 assert.equal(proveedorFalBloqueado(['fal-i2v:fal-ai/ltx-video/image-to-video HTTP 403: Forbidden']), true);
 assert.equal(proveedorFalBloqueado(['fal-t2v:x Exhausted balance. top_up']), true);
@@ -111,6 +126,7 @@ delete process.env.VIDU_API_KEY;
 process.env.FAL_API_KEY = 'fal-test';
 delete process.env.FAL_KEY;
 const claves = clavesVideoClip();
+assert.equal(claves.ia, false);
 assert.equal(claves.veo, false);
 assert.equal(claves.vidu, true);
 assert.equal(claves.fal, true);
