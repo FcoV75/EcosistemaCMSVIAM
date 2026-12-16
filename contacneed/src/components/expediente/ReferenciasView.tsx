@@ -23,6 +23,8 @@ import {
   type ReferenciaTipo,
   type ReferenciaUrgencia,
 } from '../../lib/expediente-clinico'
+import { FormattedTextArea } from '../FormattedTextArea'
+import { LinkifiedText } from '../LinkifiedText'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>
@@ -415,12 +417,13 @@ function ReferenciaForm({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Motivo *</label>
-            <textarea
+            <FormattedTextArea
               className={inputCls}
               rows={2}
               required
               value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
+              onChange={setMotivo}
+              tone="dark"
               placeholder={
                 tipo === 'interconsulta'
                   ? 'Motivo por el que se solicita la opinión…'
@@ -430,7 +433,7 @@ function ReferenciaForm({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Resumen clínico</label>
-            <textarea className={inputCls} rows={3} value={resumen} onChange={(e) => setResumen(e.target.value)} />
+            <FormattedTextArea className={inputCls} rows={3} value={resumen} onChange={setResumen} tone="dark" />
           </div>
           <div>
             <label className={labelCls}>Diagnóstico</label>
@@ -446,25 +449,27 @@ function ReferenciaForm({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Tratamiento otorgado / en curso</label>
-            <textarea
+            <FormattedTextArea
               className={inputCls}
               rows={2}
               value={tratamiento}
-              onChange={(e) => setTratamiento(e.target.value)}
+              onChange={setTratamiento}
+              tone="dark"
             />
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Estudios realizados</label>
-            <textarea className={inputCls} rows={2} value={estudios} onChange={(e) => setEstudios(e.target.value)} />
+            <FormattedTextArea className={inputCls} rows={2} value={estudios} onChange={setEstudios} tone="dark" />
           </div>
           {(tipo === 'interconsulta' || tipo === 'referencia') && (
             <div className="sm:col-span-2">
               <label className={labelCls}>Pregunta / solicitud específica</label>
-              <textarea
+              <FormattedTextArea
                 className={inputCls}
                 rows={2}
                 value={pregunta}
-                onChange={(e) => setPregunta(e.target.value)}
+                onChange={setPregunta}
+                tone="dark"
                 placeholder="¿Qué se pide valorar o decidir?"
               />
             </div>
@@ -474,21 +479,23 @@ function ReferenciaForm({
               <label className={labelCls}>
                 {tipo === 'contrarreferencia' ? 'Respuesta / hallazgos' : 'Opinión del consultor (si ya existe)'}
               </label>
-              <textarea
+              <FormattedTextArea
                 className={inputCls}
                 rows={3}
                 value={respuesta}
-                onChange={(e) => setRespuesta(e.target.value)}
+                onChange={setRespuesta}
+                tone="dark"
               />
             </div>
           )}
           <div className="sm:col-span-2">
             <label className={labelCls}>Recomendaciones / plan de continuidad</label>
-            <textarea
+            <FormattedTextArea
               className={inputCls}
               rows={2}
               value={recomendaciones}
-              onChange={(e) => setRecomendaciones(e.target.value)}
+              onChange={setRecomendaciones}
+              tone="dark"
             />
           </div>
           <div>
@@ -551,7 +558,9 @@ function ReferenciaPrint({
     value ? (
       <div className="mb-3">
         <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-justify">{value}</p>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-justify">
+          <LinkifiedText text={String(value)} />
+        </p>
       </div>
     ) : null
 

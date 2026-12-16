@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useIdentity } from '../lib/identity-context'
 import { PRO_EXTRA_ADS_PACK_PRICE_MXN, PRO_EXTRA_ADS_PACK_SIZE } from '../lib/plan-limits'
 import { publishMyProAdFn } from '../server/ads.functions'
+import { FormattedTextArea } from './FormattedTextArea'
 
 type ProAdModalProps = {
   open: boolean
@@ -77,10 +78,11 @@ export function ProAdModal({ open, onClose }: ProAdModalProps) {
 
           <label className="block text-sm">
             <span className="mb-1 block text-purple-200/80">Descripción</span>
-            <textarea
+            <FormattedTextArea
               rows={3}
               value={cuerpo}
-              onChange={(e) => setCuerpo(e.target.value)}
+              onChange={setCuerpo}
+              tone="dark"
               className="w-full rounded-xl border border-purple-500/25 bg-slate-900/60 px-3 py-2.5 text-white"
             />
           </label>

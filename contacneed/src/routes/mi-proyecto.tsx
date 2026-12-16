@@ -13,6 +13,7 @@ import {
   listMisProyectosFn,
   updateProyectoFn,
 } from '../server/grupos-proyectos.functions'
+import { FormattedTextArea } from '../components/FormattedTextArea'
 
 export const Route = createFileRoute('/mi-proyecto')({
   beforeLoad: async () => {
@@ -199,9 +200,10 @@ function MiProyectoPage() {
               </label>
               <label className="text-sm sm:col-span-2">
                 <span className="mb-1 block text-purple-200/80">Descripción</span>
-                <textarea
+                <FormattedTextArea
                   value={desc}
-                  onChange={(e) => setDesc(e.target.value)}
+                  onChange={setDesc}
+                  tone="dark"
                   rows={2}
                   className="w-full rounded-xl border border-purple-500/25 bg-slate-900/60 px-3 py-2 text-white"
                 />
@@ -335,9 +337,10 @@ function SectionList({
                     </option>
                   ))}
                 </select>
-                <textarea
+                <FormattedTextArea
                   value={editDesc}
-                  onChange={(e) => onChangeEditDesc?.(e.target.value)}
+                  onChange={(v) => onChangeEditDesc?.(v)}
+                  tone="dark"
                   rows={2}
                   className="w-full rounded-lg border border-purple-500/25 bg-slate-900/60 px-3 py-2 text-sm text-white"
                 />

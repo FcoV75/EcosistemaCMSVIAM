@@ -8,6 +8,8 @@ type TextFormatToolbarProps = {
   inputRef: RefObject<HTMLTextAreaElement | HTMLInputElement | null>
   className?: string
   compact?: boolean
+  /** dark = fondos oscuros ContacNeed; light = formularios claros */
+  tone?: 'dark' | 'light'
 }
 
 export function TextFormatToolbar({
@@ -16,6 +18,7 @@ export function TextFormatToolbar({
   inputRef,
   className = '',
   compact = false,
+  tone = 'dark',
 }: TextFormatToolbarProps) {
   const apply = useCallback(
     (kind: TextFormatKind) => {
@@ -38,9 +41,18 @@ export function TextFormatToolbar({
     [inputRef, onChange, value],
   )
 
+  const shell =
+    tone === 'light'
+      ? 'border-gray-200 bg-white'
+      : 'border-purple-500/20 bg-slate-950/50'
+  const btn =
+    tone === 'light'
+      ? 'text-slate-600 hover:bg-amber-50 hover:text-amber-800'
+      : 'text-purple-100/80 hover:bg-white/10 hover:text-amber-200'
+
   return (
     <div
-      className={`inline-flex items-center gap-0.5 rounded-lg border border-purple-500/20 bg-slate-950/50 p-0.5 ${className}`}
+      className={`inline-flex items-center gap-0.5 rounded-lg border p-0.5 ${shell} ${className}`}
       role="toolbar"
       aria-label="Formato de texto"
     >
@@ -54,7 +66,7 @@ export function TextFormatToolbar({
             aria-label={meta.title}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => apply(kind)}
-            className={`rounded-md px-2 font-semibold text-purple-100/80 transition hover:bg-white/10 hover:text-amber-200 ${
+            className={`rounded-md px-2 font-semibold transition ${btn} ${
               compact ? 'py-0.5 text-[11px]' : 'py-1 text-xs'
             } ${kind === 'bold' ? 'font-black' : ''} ${kind === 'strike' ? 'line-through' : ''} ${
               kind === 'underline' ? 'underline' : ''

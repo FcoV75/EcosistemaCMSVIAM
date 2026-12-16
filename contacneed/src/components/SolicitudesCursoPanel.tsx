@@ -5,6 +5,7 @@ import {
   crearSolicitudCursoFn,
   listSolicitudesCursosFn,
 } from '../server/cursos-educativos.functions'
+import { FormattedTextArea } from './FormattedTextArea'
 
 type Props = {
   loggedIn: boolean
@@ -143,9 +144,10 @@ export function SolicitudesCursoPanel({ loggedIn }: Props) {
             </label>
             <label className="mt-3 block text-sm text-slate-300">
               ¿Para qué te ayudaría? (opcional)
-              <textarea
+              <FormattedTextArea
                 value={paraQue}
-                onChange={(e) => setParaQue(e.target.value)}
+                onChange={setParaQue}
+                tone="dark"
                 maxLength={400}
                 rows={3}
                 placeholder="Ej. Para no repetir el mismo patrón con mis hijos y dormir en paz."

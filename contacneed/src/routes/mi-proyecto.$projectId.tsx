@@ -23,6 +23,7 @@ import {
   updateProyectoFechasFn,
   updateProyectoFn,
 } from '../server/grupos-proyectos.functions'
+import { FormattedTextArea } from '../components/FormattedTextArea'
 
 export const Route = createFileRoute('/mi-proyecto/$projectId')({
   beforeLoad: async () => {
@@ -407,9 +408,10 @@ function ProyectoDetallePage() {
             </label>
             <label className="text-sm sm:col-span-2">
               <span className="mb-1 block text-purple-200/80">Descripción</span>
-              <textarea
+              <FormattedTextArea
                 value={editDesc}
-                onChange={(e) => setEditDesc(e.target.value)}
+                onChange={setEditDesc}
+                tone="dark"
                 rows={2}
                 className="w-full rounded-xl border border-purple-500/25 bg-slate-900/60 px-3 py-2 text-white"
               />
@@ -966,9 +968,10 @@ function ProyectoDetallePage() {
                 </label>
                 <label className="text-sm sm:col-span-2">
                   <span className="mb-1 block text-purple-200/80">Descripción</span>
-                  <textarea
+                  <FormattedTextArea
                     value={impDesc}
-                    onChange={(e) => setImpDesc(e.target.value)}
+                    onChange={setImpDesc}
+                    tone="dark"
                     rows={2}
                     className="w-full rounded-xl border border-purple-500/25 bg-slate-900/60 px-3 py-2 text-white"
                   />

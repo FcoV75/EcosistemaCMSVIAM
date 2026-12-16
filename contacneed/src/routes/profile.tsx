@@ -20,6 +20,7 @@ import { generateProMarketReportFn } from '../server/pro-reports.functions'
 import { getCursoPromotoresAccessFn } from '../server/promotores.functions'
 import { generarIdeasTiendaFn } from '../server/tienda-ideas.functions'
 import { listMisFavoritosFn, toggleFavoritoPerfilFn } from '../server/social.functions'
+import { FormattedTextArea } from '../components/FormattedTextArea'
 
 type ProfileTab = 'perfil' | 'negocio' | 'guia' | 'favoritos'
 
@@ -507,7 +508,14 @@ function ProfileContent({
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Descripción Breve</label>
-                  <textarea rows={4} value={profileData.description} onChange={e => setProfileData({...profileData, description: e.target.value})} placeholder="Describe tus habilidades..." className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 shadow-sm focus:border-amber-500 focus:ring-amber-500"></textarea>
+                  <FormattedTextArea
+                    rows={4}
+                    value={profileData.description}
+                    onChange={(description) => setProfileData({ ...profileData, description })}
+                    tone="light"
+                    placeholder="Describe tus habilidades..."
+                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 shadow-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
                 </div>
               </div>
               <button type="submit" disabled={isSaving} className="bg-slate-900 text-white px-6 py-2.5 rounded-xl font-medium hover:bg-slate-800 transition-colors disabled:opacity-50">

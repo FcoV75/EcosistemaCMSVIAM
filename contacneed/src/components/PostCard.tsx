@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 
 import { Link } from '@tanstack/react-router'
 
@@ -26,14 +26,13 @@ import { LinkifiedText } from './LinkifiedText'
 
 import { SharePostModal } from './SharePostModal'
 
-import { TextFormatToolbar } from './TextFormatToolbar'
+import { FormattedTextArea } from './FormattedTextArea'
 
 
 
 export function PostCard({ post, author, onChanged, highlighted = false }: any) {
 
   const { user } = useIdentity()
-  const editContentRef = useRef<HTMLTextAreaElement>(null)
 
 
 
@@ -373,25 +372,12 @@ export function PostCard({ post, author, onChanged, highlighted = false }: any) 
 
           <div className="space-y-2">
 
-            <TextFormatToolbar
+            <FormattedTextArea
               value={editContent}
               onChange={setEditContent}
-              inputRef={editContentRef}
-              compact
-            />
-
-            <textarea
-
-              ref={editContentRef}
-
-              value={editContent}
-
-              onChange={(e) => setEditContent(e.target.value)}
-
+              tone="light"
               className="w-full rounded-lg border border-gray-300 p-2 text-sm text-slate-900"
-
               rows={3}
-
             />
 
             <div className="flex justify-end gap-2">

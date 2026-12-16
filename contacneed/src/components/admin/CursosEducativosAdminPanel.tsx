@@ -9,6 +9,7 @@ import {
 } from '../../server/cursos-educativos.functions'
 import { etiquetaCuota, type ModalidadImparticion, type SesionViva } from '../../lib/cursos-educativos'
 import { isCnCursoMessage } from '../../lib/curso-iframe-nav'
+import { FormattedTextArea } from '../FormattedTextArea'
 
 type KindVista = 'lecciones' | 'diapositivas' | 'guia'
 
@@ -330,11 +331,13 @@ export function CursosEducativosAdminPanel() {
             placeholder="Lugar o enlace Zoom"
             className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
           />
-          <textarea
+          <FormattedTextArea
             value={sesion.notas}
-            onChange={(e) => setSesion({ ...sesion, notas: e.target.value })}
+            onChange={(notas) => setSesion({ ...sesion, notas })}
+            tone="dark"
+            wrapperClassName="md:col-span-2"
             placeholder="Notas para el alumno (cupo, qué llevar, etc.)"
-            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm md:col-span-2"
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
           />
           <button
             type="submit"

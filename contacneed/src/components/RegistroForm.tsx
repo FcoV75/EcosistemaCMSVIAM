@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { MEXICO_STATES } from '../lib/mexico-states'
 import { MEMBER_TYPES, validateSignUpInput } from '../lib/signup-validation'
 import { signUpFn } from '../server/auth.functions'
+import { FormattedTextArea } from './FormattedTextArea'
 
 type RegistroFormProps = {
   onSuccess?: () => void
@@ -15,6 +16,7 @@ export function RegistroForm({ onSuccess, onSwitchToLogin, compact }: RegistroFo
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [codigoReferido, setCodigoReferido] = useState('')
+  const [descripcionProfesion, setDescripcionProfesion] = useState('')
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -50,7 +52,7 @@ export function RegistroForm({ onSuccess, onSwitchToLogin, compact }: RegistroFo
             sexo: String(form.get('sexo') ?? ''),
             fecha_nacimiento: String(form.get('fecha_nacimiento') ?? ''),
             habilidad_empirica: String(form.get('habilidad_empirica') ?? ''),
-            descripcion_profesion: String(form.get('descripcion_profesion') ?? ''),
+            descripcion_profesion: descripcionProfesion,
             cedula: String(form.get('cedula') ?? ''),
             codigo_referido: codigoReferido || undefined,
           }
@@ -138,9 +140,12 @@ export function RegistroForm({ onSuccess, onSwitchToLogin, compact }: RegistroFo
           />
           <label className="block text-sm">
             <span className="mb-1 block text-purple-200/80">Descripción de tu oficio o servicio</span>
-            <textarea
+            <FormattedTextArea
               name="descripcion_profesion"
               rows={3}
+              value={descripcionProfesion}
+              onChange={setDescripcionProfesion}
+              tone="dark"
               className="w-full rounded-xl border border-purple-500/25 bg-slate-900/60 px-3 py-2.5 text-white"
               placeholder="Describe brevemente qué ofreces..."
             />
