@@ -7,6 +7,7 @@ import { useEffect, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { PostCard } from './PostCard'
 
 import { PeopleSearchResults } from './PeopleSearchResults'
+import { TextFormatToolbar } from './TextFormatToolbar'
 
 import { Link } from '@tanstack/react-router'
 
@@ -346,6 +347,7 @@ function Composer({
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [content, setContent] = useState('')
+  const contentRef = useRef<HTMLTextAreaElement>(null)
 
   const [mediaUrl, setMediaUrl] = useState('')
 
@@ -525,7 +527,21 @@ function Composer({
 
       <div className="p-4">
 
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <TextFormatToolbar
+            value={content}
+            onChange={setContent}
+            inputRef={contentRef}
+            compact
+          />
+          <p className="text-[11px] text-purple-200/50">
+            Selecciona texto y usa N / S / U (o aplica a todo si no hay selección).
+          </p>
+        </div>
+
         <textarea
+
+          ref={contentRef}
 
           name="content"
 

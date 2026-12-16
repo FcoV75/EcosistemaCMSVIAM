@@ -15,6 +15,7 @@ import {
 } from '../server/posts.functions'
 import { LinkifiedText } from './LinkifiedText'
 import { PostMedia } from './PostMedia'
+import { TextFormatToolbar } from './TextFormatToolbar'
 
 export type CommentRow = {
   id: string
@@ -42,6 +43,8 @@ type CommentSectionProps = {
 export function CommentSection({ postId, open, onCountChange }: CommentSectionProps) {
   const { user } = useIdentity()
   const fileRef = useRef<HTMLInputElement>(null)
+  const commentInputRef = useRef<HTMLInputElement>(null)
+  const editTextareaRef = useRef<HTMLTextAreaElement>(null)
   const [commentList, setCommentList] = useState<CommentRow[]>([])
   const [loading, setLoading] = useState(false)
   const [text, setText] = useState('')
@@ -336,7 +339,14 @@ export function CommentSection({ postId, open, onCountChange }: CommentSectionPr
 
             {isEditing ? (
               <div className="space-y-2 pl-9">
+                <TextFormatToolbar
+                  value={editText}
+                  onChange={setEditText}
+                  inputRef={editTextareaRef}
+                  compact
+                />
                 <textarea
+                  ref={editTextareaRef}
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
                   rows={3}
@@ -438,8 +448,12 @@ export function CommentSection({ postId, open, onCountChange }: CommentSectionPr
           </div>
         ) : null}
 
+        <div className="mb-1">
+          <TextFormatToolbar value={text} onChange={setText} inputRef={commentInputRef} compact />
+        </div>
         <div className="flex gap-2">
           <input
+            ref={commentInputRef}
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -481,7 +495,7 @@ export function CommentSection({ postId, open, onCountChange }: CommentSectionPr
           </button>
         </div>
         <p className="text-[11px] text-purple-300/50">
-          Puedes adjuntar imagen, GIF o video corto (máx. 20 MB). Los enlaces http/https quedan activos.
+          Formato: N negrita, S tachado, U subrayado. También imagen/GIF/video (máx. 20 MB) y enlaces activos.
         </p>
       </div>
 
