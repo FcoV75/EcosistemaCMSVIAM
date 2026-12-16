@@ -22,6 +22,8 @@ import { CommentSection } from './CommentSection'
 
 import { hasPostMedia, PostMedia } from './PostMedia'
 
+import { LinkifiedText } from './LinkifiedText'
+
 import { SharePostModal } from './SharePostModal'
 
 
@@ -424,7 +426,9 @@ export function PostCard({ post, author, onChanged, highlighted = false }: any) 
 
         ) : (
 
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-purple-50/90">{post.content}</p>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-purple-50/90">
+            <LinkifiedText text={post.content || ''} />
+          </p>
 
         )}
 

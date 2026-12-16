@@ -1,7 +1,9 @@
-import { Copy, Share2, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Copy, Share2, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { buildSharePayload, SHARE_CHANNELS, type ShareChannel } from '../lib/share-post'
 import { registerShareFn } from '../server/posts.functions'
+
+const PREFS_KEY = 'contacneed-share-prefs-v1'
 
 type SharePostModalProps = {
   open: boolean
@@ -11,9 +13,46 @@ type SharePostModalProps = {
   onShared?: (shares: number) => void
 }
 
+function loadPreferredIds(): string[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(PREFS_KEY)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : []
+    if (!Array.isArray(parsed)) return []
+    const allowed = new Set(SHARE_CHANNELS.map((c) => c.id))
+    return parsed.filter((id): id is string => typeof id === 'string' && allowed.has(id))
+  } catch {
+    return []
+  }
+}
+
+function savePreferredIds(ids: string[]) {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(ids))
+  } catch {
+    /* ignore quota */
+  }
+}
+
 export function SharePostModal({ open, onClose, postId, excerpt, onShared }: SharePostModalProps) {
   const [copied, setCopied] = useState(false)
   const [hint, setHint] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string[]>([])
+  const [sharingMany, setSharingMany] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    const prefs = loadPreferredIds()
+    setSelected(prefs.length > 0 ? prefs : [])
+    setHint(null)
+    setCopied(false)
+  }, [open])
+
+  const selectedChannels = useMemo(
+    () => SHARE_CHANNELS.filter((c) => selected.includes(c.id)),
+    [selected],
+  )
 
   if (!open) return null
 
@@ -26,6 +65,10 @@ export function SharePostModal({ open, onClose, postId, excerpt, onShared }: Sha
     } catch {
       /* tracking best-effort */
     }
+  }
+
+  const toggleChannel = (id: string) => {
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
   const copyLink = async (canal = 'copy') => {
@@ -41,19 +84,49 @@ export function SharePostModal({ open, onClose, postId, excerpt, onShared }: Sha
     }
   }
 
-  const openChannel = async (channel: ShareChannel) => {
+  const openOne = async (channel: ShareChannel, { closeAfter = true }: { closeAfter?: boolean } = {}) => {
     setHint(channel.hint || null)
     if (channel.buildUrl) {
       const href = channel.buildUrl(url, text)
       await trackShare(channel.id)
       window.open(href, '_blank', 'noopener,noreferrer')
-      onClose()
+      if (closeAfter) onClose()
       return
     }
     const ok = await copyLink(channel.id)
     if (ok && channel.openAfterCopy) {
       window.open(channel.openAfterCopy, '_blank', 'noopener,noreferrer')
     }
+    if (closeAfter) onClose()
+  }
+
+  const shareSelected = async () => {
+    if (selectedChannels.length === 0) {
+      setHint('Selecciona al menos una red (o usa compartir nativo abajo).')
+      return
+    }
+    setSharingMany(true)
+    savePreferredIds(selected)
+    const needsCopy = selectedChannels.some((c) => !c.buildUrl)
+    if (needsCopy) {
+      await copyLink('multi_copy')
+    }
+    const hints = selectedChannels.map((c) => c.hint).filter(Boolean)
+    if (hints.length) setHint(hints.join(' '))
+
+    // Abrir intents uno tras otro; algunos navegadores bloquean popups múltiples.
+    for (const channel of selectedChannels) {
+      if (channel.buildUrl) {
+        await trackShare(channel.id)
+        window.open(channel.buildUrl(url, text), '_blank', 'noopener,noreferrer')
+      } else if (channel.openAfterCopy) {
+        await trackShare(channel.id)
+        window.open(channel.openAfterCopy, '_blank', 'noopener,noreferrer')
+      }
+      await new Promise((r) => setTimeout(r, 180))
+    }
+    setSharingMany(false)
+    onClose()
   }
 
   const nativeShare = async () => {
@@ -85,8 +158,14 @@ export function SharePostModal({ open, onClose, postId, excerpt, onShared }: Sha
 
         <div className="space-y-4 px-5 py-4">
           <p className="text-sm text-purple-200/80">
-            Elige la red. Se abre con el enlace de ContacNeed listo. En Instagram y TikTok copiamos el
-            enlace para que lo pegues al instante.
+            Marca las redes donde quieres publicar el enlace de ContacNeed y pulsa{' '}
+            <strong className="text-amber-200">Compartir en seleccionadas</strong>. Guardamos tu
+            selección en este dispositivo. Instagram/TikTok copian el enlace para pegarlo.
+          </p>
+          <p className="text-xs text-purple-200/55">
+            Nota: las redes abren su propia ventana de publicación con el enlace listo. La publicación
+            automática en tu muro (sin salir de ContacNeed) requiere conectar cuentas OAuth de Meta/X
+            y se puede sumar después.
           </p>
 
           {hint && (
@@ -96,17 +175,42 @@ export function SharePostModal({ open, onClose, postId, excerpt, onShared }: Sha
           )}
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {SHARE_CHANNELS.map((channel) => (
-              <button
-                key={channel.id}
-                type="button"
-                onClick={() => void openChannel(channel)}
-                className={`rounded-xl ${channel.color} px-3 py-3 text-center text-sm font-bold text-white transition hover:opacity-90`}
-              >
-                {channel.label}
-              </button>
-            ))}
+            {SHARE_CHANNELS.map((channel) => {
+              const on = selected.includes(channel.id)
+              return (
+                <button
+                  key={channel.id}
+                  type="button"
+                  onClick={() => toggleChannel(channel.id)}
+                  onDoubleClick={() => void openOne(channel)}
+                  className={`relative rounded-xl px-3 py-3 text-center text-sm font-bold text-white transition ${channel.color} ${
+                    on ? 'ring-2 ring-amber-300 ring-offset-2 ring-offset-slate-950' : 'opacity-75 hover:opacity-100'
+                  }`}
+                  title="Clic: seleccionar · Doble clic: abrir solo esta"
+                >
+                  {on && (
+                    <span className="absolute right-1.5 top-1.5 rounded-full bg-amber-400 p-0.5 text-slate-950">
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                  )}
+                  {channel.label}
+                </button>
+              )
+            })}
           </div>
+
+          <button
+            type="button"
+            disabled={sharingMany || selected.length === 0}
+            onClick={() => void shareSelected()}
+            className="cn-btn-metallic w-full rounded-xl py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
+          >
+            {sharingMany
+              ? 'Abriendo redes...'
+              : selected.length === 0
+                ? 'Selecciona redes'
+                : `Compartir en seleccionadas (${selected.length})`}
+          </button>
 
           <button
             type="button"
@@ -120,7 +224,7 @@ export function SharePostModal({ open, onClose, postId, excerpt, onShared }: Sha
           <button
             type="button"
             onClick={() => void nativeShare()}
-            className="cn-btn-metallic w-full rounded-xl py-3 text-sm font-bold text-slate-950"
+            className="w-full rounded-xl border border-amber-400/30 py-3 text-sm font-semibold text-amber-100 hover:bg-amber-500/10"
           >
             Compartir desde este dispositivo
           </button>
