@@ -37,6 +37,10 @@
 [functions.estudio-clip]
   timeout = 120
 
+# Cada consulta es un GET corto a Modal. El clip en sí lo espera el navegador.
+[functions.estudio-clip-ia]
+  timeout = 26
+
 [functions.estudio-imagen]
   timeout = 120
 
