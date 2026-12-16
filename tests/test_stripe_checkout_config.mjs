@@ -25,6 +25,10 @@ const contacneedServer = fs.readFileSync(
   'contacneed/src/server/stripe.functions.ts',
   'utf8',
 );
-assert.match(contacneedServer, /metadata: \{ userId: user\.id, plan: data\.plan, producto: 'contacneed_pro' \}/);
+assert.match(
+  contacneedServer,
+  /const metadata = \{ userId: user\.id, plan: data\.plan, producto: 'contacneed_pro' \}/,
+);
+assert.match(contacneedServer, /subscription_data: \{ metadata \}/);
 
 console.log('test_stripe_checkout_config: ok');
