@@ -60,7 +60,7 @@ export const SHARE_CHANNELS: ShareChannel[] = [
     label: 'X (Twitter)',
     color: 'bg-slate-800',
     buildUrl: (url, text) =>
-      `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+      `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
   },
   {
     id: 'threads',
