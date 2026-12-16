@@ -23,6 +23,8 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react'
+import { FormattedTextArea } from '../FormattedTextArea'
+import { LinkifiedText } from '../LinkifiedText'
 import { JustificantesView } from './JustificantesView'
 import { ReferenciasView } from './ReferenciasView'
 import {
@@ -607,11 +609,12 @@ function NewPatientView({ onCancel, onCreated }: { onCancel: () => void; onCreat
     />
   )
   const area = (k: keyof PacienteForm, rows = 3) => (
-    <textarea
+    <FormattedTextArea
       className={inputCls}
       rows={rows}
       value={String(f[k])}
-      onChange={(e) => set(k, e.target.value as never)}
+      onChange={(v) => set(k, v as never)}
+      tone="dark"
     />
   )
 
@@ -836,7 +839,9 @@ function DetailView({
   const bloque = (label: string, value?: string | null) => (
     <div>
       <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="whitespace-pre-wrap text-sm text-slate-200">{value || '—'}</p>
+      <p className="whitespace-pre-wrap text-sm text-slate-200">
+        {value ? <LinkifiedText text={String(value)} /> : '—'}
+      </p>
     </div>
   )
 
@@ -992,7 +997,9 @@ function DetailView({
                   <span className="text-[11px] text-slate-500">{fmtDate(n.sealed_at)}</span>
                 </div>
                 <p className="text-xs text-slate-300"><strong className="text-slate-400">Dx:</strong> {n.diagnostico}</p>
-                <p className="whitespace-pre-wrap text-sm text-slate-200">{n.evolucion}</p>
+                <p className="whitespace-pre-wrap text-sm text-slate-200">
+                  <LinkifiedText text={String(n.evolucion || '')} />
+                </p>
                 {n.laboratorios && <p className="text-xs text-slate-300"><strong className="text-slate-400">Lab:</strong> {n.laboratorios}</p>}
                 <p className="text-xs text-slate-300"><strong className="text-slate-400">Tx:</strong> {n.tratamiento}</p>
                 <p className="text-xs text-slate-300"><strong className="text-slate-400">Pronóstico:</strong> {n.pronostico}</p>
@@ -1185,7 +1192,7 @@ function NotaForm({ pacienteId, onSaved }: { pacienteId: string; onSaved: () => 
       </div>
       {imc && <p className="text-xs text-emerald-300">IMC calculado: {imc}</p>}
       <Field label="Evolución y actualización del cuadro clínico" required>
-        <textarea className={inputCls} rows={3} value={evolucion} onChange={(e) => setEvolucion(e.target.value)} />
+        <FormattedTextArea className={inputCls} rows={3} value={evolucion} onChange={setEvolucion} tone="dark" />
       </Field>
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-700/60 bg-slate-950/40 p-2.5">
         {!grabando ? (
@@ -1217,10 +1224,10 @@ function NotaForm({ pacienteId, onSaved }: { pacienteId: string; onSaved: () => 
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Laboratorio / gabinete">
-          <textarea className={inputCls} rows={2} value={laboratorios} onChange={(e) => setLaboratorios(e.target.value)} />
+          <FormattedTextArea className={inputCls} rows={2} value={laboratorios} onChange={setLaboratorios} tone="dark" />
         </Field>
         <Field label="Tratamiento e indicaciones" required>
-          <textarea className={inputCls} rows={2} value={tratamiento} onChange={(e) => setTratamiento(e.target.value)} />
+          <FormattedTextArea className={inputCls} rows={2} value={tratamiento} onChange={setTratamiento} tone="dark" />
         </Field>
         <Field label="Pronóstico" required className="sm:col-span-2">
           <input className={inputCls} value={pronostico} onChange={(e) => setPronostico(e.target.value)} />

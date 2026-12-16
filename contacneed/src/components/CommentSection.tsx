@@ -13,6 +13,7 @@ import {
   toggleCommentLikeFn,
   updateCommentFn,
 } from '../server/posts.functions'
+import { FormattedTextArea } from './FormattedTextArea'
 import { LinkifiedText } from './LinkifiedText'
 import { PostMedia } from './PostMedia'
 import { TextFormatToolbar } from './TextFormatToolbar'
@@ -44,7 +45,6 @@ export function CommentSection({ postId, open, onCountChange }: CommentSectionPr
   const { user } = useIdentity()
   const fileRef = useRef<HTMLInputElement>(null)
   const commentInputRef = useRef<HTMLInputElement>(null)
-  const editTextareaRef = useRef<HTMLTextAreaElement>(null)
   const [commentList, setCommentList] = useState<CommentRow[]>([])
   const [loading, setLoading] = useState(false)
   const [text, setText] = useState('')
@@ -339,16 +339,10 @@ export function CommentSection({ postId, open, onCountChange }: CommentSectionPr
 
             {isEditing ? (
               <div className="space-y-2 pl-9">
-                <TextFormatToolbar
+                <FormattedTextArea
                   value={editText}
                   onChange={setEditText}
-                  inputRef={editTextareaRef}
-                  compact
-                />
-                <textarea
-                  ref={editTextareaRef}
-                  value={editText}
-                  onChange={(e) => setEditText(e.target.value)}
+                  tone="dark"
                   rows={3}
                   className="w-full rounded-xl border border-purple-500/30 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none focus:border-amber-400/50"
                 />

@@ -8,6 +8,7 @@ import { BusinessLocationDisplay } from '../../components/BusinessLocationPanel'
 import { DEFAULT_BROWSE_FILTER, type MexicoState } from '../../lib/mexico-states'
 import { useIdentity } from '../../lib/identity-context'
 import { getPublicProfileFn, sendContactRequestFn } from '../../server/social.functions'
+import { FormattedTextArea } from '../../components/FormattedTextArea'
 
 export const Route = createFileRoute('/u/$userId')({
   loader: async ({ params }) => getPublicProfileFn({ data: params.userId }),
@@ -158,10 +159,11 @@ function PublicProfilePage() {
                 <p className="mb-2 text-xs text-emerald-100/75">
                   Explica con claridad qué necesitas. Le llegará en su campanita de Avisos y podrá responderte.
                 </p>
-                <textarea
+                <FormattedTextArea
                   rows={4}
                   value={serviceNote}
-                  onChange={(e) => setServiceNote(e.target.value)}
+                  onChange={setServiceNote}
+                  tone="dark"
                   placeholder="Ej. Necesito plomería el sábado en la mañana, fuga en baño, colonia Centro..."
                   className="w-full rounded-xl border border-emerald-500/25 bg-slate-950/60 px-3 py-2 text-sm text-white"
                 />
@@ -210,10 +212,11 @@ function PublicProfilePage() {
                     <p className="mb-2 text-xs text-purple-200/70">
                       El chat libre se habilita cuando acepten tu amistad o tu solicitud de servicio.
                     </p>
-                    <textarea
+                    <FormattedTextArea
                       rows={2}
                       value={friendNote}
-                      onChange={(e) => setFriendNote(e.target.value)}
+                      onChange={setFriendNote}
+                      tone="dark"
                       placeholder="Mensaje opcional de presentación..."
                       className="w-full rounded-xl border border-purple-500/25 bg-slate-950/60 px-3 py-2 text-sm text-white"
                     />

@@ -23,6 +23,8 @@ import {
   diasEntreFechas,
   type JustificanteTipo,
 } from '../../lib/expediente-clinico'
+import { FormattedTextArea } from '../FormattedTextArea'
+import { LinkifiedText } from '../LinkifiedText'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>
@@ -404,12 +406,13 @@ function JustificanteForm({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Diagnóstico / motivo clínico *</label>
-            <textarea
+            <FormattedTextArea
               className={inputCls}
               rows={3}
               required
               value={diagnostico}
-              onChange={(e) => setDiagnostico(e.target.value)}
+              onChange={setDiagnostico}
+              tone="dark"
               placeholder="Ej. rehabilitación osteoneuromuscular posterior a…"
             />
           </div>
@@ -428,21 +431,23 @@ function JustificanteForm({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Ectoscopía / ficha clínica</label>
-            <textarea
+            <FormattedTextArea
               className={inputCls}
               rows={3}
               value={ectoscopia}
-              onChange={(e) => setEctoscopia(e.target.value)}
+              onChange={setEctoscopia}
+              tone="dark"
               placeholder="En la ectoscopía encontramos a paciente…"
             />
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Plan / sesiones / tratamiento</label>
-            <textarea
+            <FormattedTextArea
               className={inputCls}
               rows={4}
               value={plan}
-              onChange={(e) => setPlan(e.target.value)}
+              onChange={setPlan}
+              tone="dark"
               placeholder="Se opta por programar N sesiones… modalidades…"
             />
           </div>
@@ -460,20 +465,22 @@ function JustificanteForm({
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Recomendaciones adicionales</label>
-            <textarea
+            <FormattedTextArea
               className={inputCls}
               rows={2}
               value={recomendaciones}
-              onChange={(e) => setRecomendaciones(e.target.value)}
+              onChange={setRecomendaciones}
+              tone="dark"
             />
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Observaciones</label>
-            <textarea
+            <FormattedTextArea
               className={inputCls}
               rows={2}
               value={observaciones}
-              onChange={(e) => setObservaciones(e.target.value)}
+              onChange={setObservaciones}
+              tone="dark"
             />
           </div>
         </div>
@@ -581,11 +588,15 @@ function JustificantePrint({
         </p>
 
         {j.ectoscopia && (
-          <p className="mb-4 text-sm leading-relaxed text-justify">{j.ectoscopia}</p>
+          <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed text-justify">
+            <LinkifiedText text={String(j.ectoscopia)} />
+          </p>
         )}
 
         {j.plan_tratamiento && (
-          <p className="mb-4 text-sm leading-relaxed text-justify">{j.plan_tratamiento}</p>
+          <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed text-justify">
+            <LinkifiedText text={String(j.plan_tratamiento)} />
+          </p>
         )}
 
         {(j.fecha_inicio_reposo || j.fecha_fin_reposo || j.dias_reposo > 0) && (
@@ -602,10 +613,14 @@ function JustificantePrint({
         )}
 
         {j.recomendaciones && (
-          <p className="mb-4 text-sm leading-relaxed text-justify">{j.recomendaciones}</p>
+          <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed text-justify">
+            <LinkifiedText text={String(j.recomendaciones)} />
+          </p>
         )}
         {j.observaciones && (
-          <p className="mb-4 text-sm leading-relaxed text-justify">{j.observaciones}</p>
+          <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed text-justify">
+            <LinkifiedText text={String(j.observaciones)} />
+          </p>
         )}
 
         <p className="mb-10 text-sm leading-relaxed text-justify">

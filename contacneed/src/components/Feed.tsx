@@ -7,7 +7,7 @@ import { useEffect, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { PostCard } from './PostCard'
 
 import { PeopleSearchResults } from './PeopleSearchResults'
-import { TextFormatToolbar } from './TextFormatToolbar'
+import { FormattedTextArea } from './FormattedTextArea'
 
 import { Link } from '@tanstack/react-router'
 
@@ -347,7 +347,6 @@ function Composer({
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [content, setContent] = useState('')
-  const contentRef = useRef<HTMLTextAreaElement>(null)
 
   const [mediaUrl, setMediaUrl] = useState('')
 
@@ -527,34 +526,15 @@ function Composer({
 
       <div className="p-4">
 
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <TextFormatToolbar
-            value={content}
-            onChange={setContent}
-            inputRef={contentRef}
-            compact
-          />
-          <p className="text-[11px] text-purple-200/50">
-            Selecciona texto y usa N / S / U (o aplica a todo si no hay selección).
-          </p>
-        </div>
-
-        <textarea
-
-          ref={contentRef}
-
+        <FormattedTextArea
           name="content"
-
           rows={3}
-
           value={content}
-
-          onChange={(event) => setContent(event.target.value)}
-
+          onChange={setContent}
+          tone="dark"
+          showHint
           placeholder="Comparte tu trabajo, consejo o servicio..."
-
           className="w-full resize-none rounded-xl border border-purple-500/20 bg-slate-900/50 px-3 py-2.5 text-sm text-white placeholder:text-purple-300/40 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
-
         />
 
         <div className="mt-3 flex flex-wrap items-center gap-2">

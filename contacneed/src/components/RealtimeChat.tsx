@@ -10,6 +10,7 @@ import {
   markMessageReadFn,
   sendMessageFn,
 } from '../server/social.functions'
+import { FormattedTextArea } from './FormattedTextArea'
 import { LinkifiedText } from './LinkifiedText'
 import { PostMedia } from './PostMedia'
 
@@ -561,7 +562,7 @@ export function RealtimeChat({
           </div>
         ) : null}
 
-        <div className="flex gap-2">
+        <div className="flex items-end gap-2">
           <input
             ref={fileRef}
             type="file"
@@ -579,10 +580,12 @@ export function RealtimeChat({
           >
             <Paperclip size={18} />
           </button>
-          <textarea
+          <FormattedTextArea
             rows={2}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
+            tone="dark"
+            wrapperClassName="min-w-0 flex-1"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
@@ -590,7 +593,7 @@ export function RealtimeChat({
               }
             }}
             placeholder="Escribe un mensaje o adjunta un archivo…"
-            className="min-h-[44px] flex-1 resize-none rounded-xl border border-purple-500/25 bg-slate-900/70 px-3 py-2 text-sm text-white"
+            className="min-h-[44px] w-full resize-none rounded-xl border border-purple-500/25 bg-slate-900/70 px-3 py-2 text-sm text-white"
           />
           <button
             type="button"

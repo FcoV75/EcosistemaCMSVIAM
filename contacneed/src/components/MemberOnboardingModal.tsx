@@ -5,6 +5,7 @@ import {
   completeMemberOnboardingFn,
   postponeMemberOnboardingFn,
 } from '../server/auth.functions'
+import { FormattedTextArea } from './FormattedTextArea'
 
 type MemberOnboardingModalProps = {
   open: boolean
@@ -23,6 +24,7 @@ export function MemberOnboardingModal({
 }: MemberOnboardingModalProps) {
   const [tipo, setTipo] = useState<(typeof MEMBER_TYPES)[number]>('Oficio')
   const [esEstudiante, setEsEstudiante] = useState(false)
+  const [descripcionProfesion, setDescripcionProfesion] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState<1 | 2>(1)
@@ -99,7 +101,7 @@ export function MemberOnboardingModal({
                 const draft = {
                   tipo_miembro: tipo,
                   habilidad_empirica: String(form.get('habilidad_empirica') ?? ''),
-                  descripcion_profesion: String(form.get('descripcion_profesion') ?? ''),
+                  descripcion_profesion: descripcionProfesion,
                   cedula: String(form.get('cedula') ?? ''),
                   es_estudiante: esEstudiante,
                   estado: String(form.get('estado') ?? ''),
@@ -145,9 +147,12 @@ export function MemberOnboardingModal({
                 </label>
                 <label className="block text-sm">
                   <span className="mb-1 block text-purple-200/80">Descripción breve (opcional)</span>
-                  <textarea
+                  <FormattedTextArea
                     name="descripcion_profesion"
                     rows={2}
+                    value={descripcionProfesion}
+                    onChange={setDescripcionProfesion}
+                    tone="dark"
                     className="w-full rounded-xl border border-purple-500/25 bg-slate-900/60 px-3 py-2.5 text-white"
                     placeholder="Qué ofreces o en qué te formas…"
                   />
