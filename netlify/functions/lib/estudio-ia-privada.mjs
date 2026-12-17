@@ -8,6 +8,25 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 
 export const PASO_IA_PRIVADA = 'ia-privada';
+/** Wan entrega 121 cuadros a 24 fps: unos 5 s. No se estira ni se encadena. */
+export const DURACION_NATIVA_IA_S = 5;
+
+export function duracionVisibleIa(segundos) {
+  const n = Number(segundos);
+  if (!Number.isFinite(n) || n <= 0) return DURACION_NATIVA_IA_S;
+  return Math.round(n * 10) / 10;
+}
+
+export function avisoDuracionIa(realSeg, pedidoSeg) {
+  const real = duracionVisibleIa(realSeg);
+  const cuadros = Math.abs(real - DURACION_NATIVA_IA_S) < 0.6 ? ' (121 cuadros a 24 fps)' : '';
+  let texto = `La IA privada filmó ${real} s${cuadros}.`;
+  const pedido = Number(pedidoSeg);
+  if (Number.isFinite(pedido) && pedido - real >= 1) {
+    texto += ` Pediste ${pedido} s; no se alarga ni se encadena el clip para no inventar duración.`;
+  }
+  return texto;
+}
 /** Tope tras el cual el cliente sigue con Gemini y el resto de la cascada. */
 export const TOPE_IA_PRIVADA_MS = 270_000;
 /** Una consulta que cruzó el tope todavía puede recoger un clip ya listo. */

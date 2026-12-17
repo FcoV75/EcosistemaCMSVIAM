@@ -1,6 +1,8 @@
 import { corsPreflight, enforceRateLimit, jsonResponse, requireToken } from './lib/railway-guard.mjs';
 import {
   TOPE_IA_PRIVADA_MS,
+  avisoDuracionIa,
+  duracionVisibleIa,
   iaPrivadaConfigurada,
   iniciarClipIaPrivada,
   reclamarContinuacionIa,
@@ -136,6 +138,44 @@ export function avisoMotivoClip(motivo, duracion) {
     return `Clip de ${duracion} s: presupuesto corto para video nativo. Reintenta. Se entregó la placa.`;
   }
   return `Clip de ${duracion} s: se entregó placa (sin video nativo: ${m.slice(0, 180)}).`;
+}
+
+function fraseIaPrivada(err) {
+  const e = String(err || '');
+  if (/sin_imagen/.test(e)) return 'IA privada: no filmó porque no hubo imagen de partida (Wan la exige)';
+  if (/usar_respaldo/.test(e)) return 'IA privada: recibió la toma y pidió respaldo (no filmó)';
+  if (/timeout/.test(e)) return 'IA privada: no respondió dentro de 4.5 min';
+  if (/fallo/.test(e)) return 'IA privada: el rodaje falló';
+  if (/red|http/.test(e)) return 'IA privada: no se pudo contactar';
+  return 'IA privada: no entregó video';
+}
+
+function fraseGemini(err) {
+  const e = String(err || '');
+  if (/sin_margen|timeout|skip_wait/i.test(e)) {
+    return 'Gemini (gemini-omni-1.1-flash): se intentó y no terminó; el streaming de Netlify corta ~60 s y a ese modelo le quedan menos de 30 s';
+  }
+  return 'Gemini (gemini-omni-1.1-flash): no entregó video';
+}
+
+/** Una frase por proveedor intentado, en el orden de la cascada. */
+export function avisoHonestoClip(errores = [], duracion = 8) {
+  const lista = (Array.isArray(errores) ? errores : [errores]).map((e) => String(e || '')).filter(Boolean);
+  const frases = [];
+  const ia = lista.find((e) => /^ia-privada\b/i.test(e));
+  if (ia) frases.push(fraseIaPrivada(ia));
+  const veo = lista.find((e) => /gemini-veo|\bveo-t2v\b|\bveo\b/i.test(e));
+  if (veo) frases.push(fraseGemini(veo));
+  const vidu = lista.find((e) => /vidu/i.test(e));
+  if (vidu) {
+    frases.push(esErrorCreditoClip(vidu) ? 'Vidu: sin crédito' : 'Vidu: no entregó video');
+  }
+  const fal = lista.find((e) => /fal/i.test(e));
+  if (fal) {
+    frases.push(esErrorCreditoClip(fal) ? 'Fal: sin crédito' : 'Fal: no entregó video');
+  }
+  if (!frases.length) return '';
+  return `Pedido de ${duracion} s. ${frases.join('. ')}. Se entregó la placa.`;
 }
 
 export function clavesVideoClip() {
@@ -867,52 +907,6 @@ export default async (req) => {
       omitVeo,
     });
 
-    // La IA privada se encola y se suelta: el navegador consulta estudio-clip-ia.
-    // Si no está configurada, falla o pide respaldo, sigue la cascada de siempre.
-    if (pasos[0] === 'ia-privada') {
-      write({ type: 'status', msg: 'Filmando con la IA privada…' });
-      const arranque = await iniciarClipIaPrivada({
-        prompt,
-        imagenBase64: placaIn,
-        mime: body.mime,
-        sub: guard.payload?.sub || '',
-      });
-      const encolo = arranque.accion === 'pendiente' || arranque.accion === 'video';
-      mark('ia-privada', encolo, arranque.motivo || arranque.accion || '');
-      if (arranque.accion === 'pendiente') {
-        return {
-          success: true,
-          pendiente: true,
-          proveedor: 'ia-privada',
-          trabajo_id: arranque.trabajo_id,
-          iniciado_en: arranque.iniciado_en,
-          tope_ms: arranque.tope_ms || TOPE_IA_PRIVADA_MS,
-          sello: arranque.sello,
-          continuacion: arranque.continuacion,
-          continuacion_exp: arranque.continuacion_exp,
-          duracionSeg: duracion,
-          registro,
-        };
-      }
-      if (arranque.accion === 'video' && (arranque.video_base64 || arranque.video_url)) {
-        mark('entregado_video', true, 'ia-privada');
-        return {
-          success: true,
-          tipo: 'video',
-          video_url: arranque.video_url,
-          video_base64: arranque.video_base64,
-          mime: arranque.mime || 'video/mp4',
-          fuente: 'ia-privada',
-          actuacion: true,
-          sin_actuacion: false,
-          duracionSeg: arranque.duracionSeg || duracion,
-          registro,
-          aviso: 'Clip nativo con la IA privada.',
-        };
-      }
-      erroresProveedor.push(`ia-privada ${arranque.motivo || 'respaldo'}`);
-    }
-
     const expansion = await expandirPromptVisual(prompt, { modo: 'clip' });
     mark('director', true, expansion.via || '');
     const promptEn = expansion.promptEn;
@@ -937,6 +931,88 @@ export default async (req) => {
       soft_ms: SOFT_DEADLINE_MS,
       budget_ms: BUDGET_CLIP_MS,
     };
+
+    let cine = null;
+    const armarPlaca = async (msg) => {
+      write({ type: 'status', msg });
+      return generarImagenEstudio(promptEn, {
+        width: 1280,
+        height: 720,
+        seed: seedDesdePrompt(`clip:${prompt}`),
+        original: prompt,
+        prioridad: 'rapido',
+        preferirObediencia: true,
+        timeoutMs: 14000,
+        softDeadlineMs: inicio + SOFT_DEADLINE_MS,
+      });
+    };
+
+    // Wan no filma sin imagen. Si el pedido es solo texto, la placa se crea
+    // ahora como entrada de la IA privada. El orden de video sigue siendo
+    // ia-privada, Gemini, Vidu y Fal; esta placa no sustituye a Gemini.
+    if (pasos[0] === 'ia-privada') {
+      if (placaIn.length > 80) {
+        cine = {
+          imagen_base64: placaIn.replace(/^data:[^;]+;base64,/, ''),
+          mime: String(body.mime || 'image/jpeg').split(';')[0] || 'image/jpeg',
+          fuente: 'placa_cliente',
+          marca_agua_pollinations: false,
+        };
+      } else {
+        cine = await armarPlaca('Creando la imagen para la IA privada…');
+        mark('placa_ia', !!cine?.imagen_base64, cine?.fuente || 'fail');
+      }
+      if (!cine?.imagen_base64) {
+        erroresProveedor.push('ia-privada sin_imagen');
+      } else {
+        write({ type: 'status', msg: 'Filmando con la IA privada…' });
+        const arranque = await iniciarClipIaPrivada({
+          prompt,
+          imagenBase64: cine.imagen_base64,
+          mime: cine.mime,
+          sub: guard.payload?.sub || '',
+        });
+        const encolo = arranque.accion === 'pendiente' || arranque.accion === 'video';
+        mark('ia-privada', encolo, arranque.motivo || arranque.accion || '');
+        if (arranque.accion === 'pendiente') {
+          return {
+            success: true,
+            pendiente: true,
+            proveedor: 'ia-privada',
+            trabajo_id: arranque.trabajo_id,
+            iniciado_en: arranque.iniciado_en,
+            tope_ms: arranque.tope_ms || TOPE_IA_PRIVADA_MS,
+            sello: arranque.sello,
+            continuacion: arranque.continuacion,
+            continuacion_exp: arranque.continuacion_exp,
+            duracion_pedida: duracion,
+            duracionSeg: duracion,
+            imagen_base64: cine.imagen_base64,
+            mime: cine.mime,
+            registro,
+          };
+        }
+        if (arranque.accion === 'video' && (arranque.video_base64 || arranque.video_url)) {
+          const real = duracionVisibleIa(arranque.duracionSeg);
+          mark('entregado_video', true, 'ia-privada');
+          return {
+            success: true,
+            tipo: 'video',
+            video_url: arranque.video_url,
+            video_base64: arranque.video_base64,
+            mime: arranque.mime || 'video/mp4',
+            fuente: 'ia-privada',
+            actuacion: true,
+            sin_actuacion: false,
+            duracion_pedida: duracion,
+            duracionSeg: real,
+            registro,
+            aviso: avisoDuracionIa(real, duracion),
+          };
+        }
+        erroresProveedor.push(`ia-privada ${arranque.motivo || 'respaldo'}`);
+      }
+    }
 
     let nativo = null;
     let motivoFallback = '';
@@ -968,8 +1044,7 @@ export default async (req) => {
       };
     };
 
-    // Gemini después de la IA privada (no necesita placa). La placa va después, antes de Vidu I2V.
-    let cine = null;
+    // Gemini después de la IA privada (no necesita placa). La placa, si aún no existe, va antes de Vidu I2V.
     const msgPaso = {
       'veo-t2v': 'Filmando video nativo Gemini…',
       'vidu-i2v': pescaEpica ? 'Filmando la lucha con Vidu (I2V)…' : 'Filmando actuación con Vidu (I2V)…',
@@ -989,6 +1064,7 @@ export default async (req) => {
         reintentoPlaca: paso === 'veo-t2v' && conPlacaCliente,
       });
       if (!wait || wait < 5000) {
+        if (paso === 'veo-t2v') erroresProveedor.push('gemini-veo sin_margen');
         mark(paso, false, 'skip_wait');
         return;
       }
@@ -1009,6 +1085,9 @@ export default async (req) => {
           resultado = await generarClipFalT2V(motionPrompt || promptEn, duracion, wait);
         }
         const ok = tomarVideo(resultado);
+        if (!ok && !resultado?.error && paso === 'veo-t2v') {
+          erroresProveedor.push('gemini-veo sin_video');
+        }
         mark(paso, ok, ok ? (resultado?.fuente || 'ok') : (resultado?.error || `wait=${wait}`));
         console.log(`[estudio-clip] ${paso} dur_paso=${Date.now() - tPaso}ms wait=${wait}`);
       } catch (err) {
@@ -1023,8 +1102,10 @@ export default async (req) => {
       if (nativo?.video_url || nativo?.video_base64) return entregarVideo();
     }
 
-    // Placa después de Gemini: Vidu/Fal I2V la necesitan; el fallback también.
-    if (placaIn.length > 80) {
+    // Placa después de Gemini si la IA privada no la armó ya. Vidu/Fal I2V la necesitan.
+    if (cine?.imagen_base64) {
+      mark('placa', true, cine.fuente || 'reuso');
+    } else if (placaIn.length > 80) {
       write({ type: 'status', msg: 'Usando placa anterior; filmando I2V…' });
       cine = {
         imagen_base64: placaIn.replace(/^data:[^;]+;base64,/, ''),
@@ -1034,18 +1115,7 @@ export default async (req) => {
       };
       mark('placa', true, 'reintento');
     } else {
-      write({ type: 'status', msg: 'Generando placa (obediente al prompt)…' });
-      // Placa: preferir obediencia (Gemini corto). Fal imagen puede estar sin saldo
-      // igual que I2V → Pollinations genérico (sala vacía sin la charola de pan).
-      cine = await generarImagenEstudio(promptEn, {
-        width: 1280,
-        height: 720,
-        seed: seedDesdePrompt(`clip:${prompt}`),
-        original: prompt,
-        prioridad: 'rapido',
-        preferirObediencia: true,
-        timeoutMs: 14000,
-      });
+      cine = await armarPlaca('Generando placa (obediente al prompt)…');
       mark('placa', !!cine?.imagen_base64, cine?.fuente || 'fail');
     }
     if (!cine?.imagen_base64) {
@@ -1066,7 +1136,7 @@ export default async (req) => {
       motivo_fallback: motivo,
       errores_proveedor: erroresProveedor.slice(0, 6),
       ...metaBase,
-      aviso: `${avisoMotivoClip(motivo, duracion)}${avisoExtra}`,
+      aviso: avisoHonestoClip(erroresProveedor, duracion) || `${avisoMotivoClip(motivo, duracion)}${avisoExtra}`,
     });
 
     if (pasadoSoftDeadline(inicio) || tiempoRestante(inicio) < 10000) {
@@ -1180,9 +1250,6 @@ export default async (req) => {
         aviso: `Clip de ${duracion} s con continuidad (${secuencia.length} placas; I2V no respondió: ${motivoFallback}).`,
       };
     }
-    return respuestaPlaca(
-      motivoFallback,
-      ' El microfilme real requiere Gemini/Vidu/Fal; sin él no inventamos diapositivas.',
-    );
+    return respuestaPlaca(motivoFallback, ' No se inventan diapositivas.');
   });
 };

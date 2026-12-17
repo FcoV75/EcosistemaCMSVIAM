@@ -5,12 +5,15 @@
 import { corsPreflight, jsonResponse, requireToken } from './lib/railway-guard.mjs';
 import {
   MAX_VIDEO_BASE64_CHARS,
+  avisoDuracionIa,
   consultarClipIaPrivada,
   descargaIaValida,
+  duracionVisibleIa,
   leerVideoIa,
 } from './lib/estudio-ia-privada.mjs';
 
 function respuestaVideo(video) {
+  const real = duracionVisibleIa(video.duracionSeg);
   const out = {
     success: true,
     estado: 'listo',
@@ -19,9 +22,9 @@ function respuestaVideo(video) {
     fuente: 'ia-privada',
     actuacion: true,
     sin_actuacion: false,
-    aviso: 'Clip nativo con la IA privada.',
+    duracionSeg: real,
+    aviso: avisoDuracionIa(real),
   };
-  if (video.duracionSeg) out.duracionSeg = video.duracionSeg;
   if (video.video_url) out.video_url = video.video_url;
   else if (video.video_base64 && video.video_base64.length <= MAX_VIDEO_BASE64_CHARS) {
     out.video_base64 = video.video_base64;

@@ -1415,6 +1415,10 @@ async function generarClipIA() {
             let ok = primera.ok;
             let data = primera.data;
             if (ok && data?.pendiente && data.trabajo_id && !data.video_base64 && !data.video_url) {
+                if (data.imagen_base64) {
+                    bodyClip.imagen_base64 = data.imagen_base64;
+                    bodyClip.mime = data.mime || "image/jpeg";
+                }
                 if (status) status.textContent = `Filmando con la IA privada (${duracionSeg} s)…`;
                 const seguido = await completarClipIaPrivada(data, {
                     duracionSeg,
@@ -1545,17 +1549,30 @@ async function generarClipIA() {
             }
             else if (d.sin_actuacion) via = " (solo cámara — sin baile/actuación del sujeto)";
             else via = " (secuencia)";
-            status.textContent = `Clip de ${d.duracionSeg || duracionSeg} s listo${via}${textoDirectorStatus(d)}. ${(d.aviso && d.sin_actuacion) ? d.aviso + " " : ""}Descárgalo o añádelo a la pizarra.`;
+            let nota = "";
+            if (d.fuente === "ia-privada" && d.aviso) nota = `${d.aviso} `;
+            else if (d.aviso && d.sin_actuacion) nota = `${d.aviso} `;
+            const realSeg = Number(d.duracionSeg);
+            if (d.fuente === "ia-privada" && Number.isFinite(realSeg) && duracionSeg - realSeg >= 1 && !/Pediste/.test(nota)) {
+                nota += `Pediste ${duracionSeg} s; no se alarga ni se encadena el clip para no inventar duración. `;
+            }
+            status.textContent = `Clip de ${d.duracionSeg || duracionSeg} s listo${via}${textoDirectorStatus(d)}. ${nota}Descárgalo o añádelo a la pizarra.`;
         } else if (status && clipEstudioTipo === "cinematico") {
             const aviso = d.aviso
                 || "Sin video nativo esta vez (I2V/T2V no respondió a tiempo).";
+            const yaExplica = /IA privada|Gemini/i.test(aviso);
             const saldo = /saldo_agotado|sin crédito|exhausted|CreditInsufficient/i.test(
                 `${d.motivo_fallback || ""} ${aviso}`,
             );
-            const extraDir = saldo ? "" : textoDirectorStatus(d);
-            status.textContent = saldo
-                ? `Placa lista (sin video). ${aviso} Recarga Fal/Vidu o espera a Gemini y pulsa Generar clip otra vez.`
-                : `Placa del clip lista — no es un video con actuación. ${aviso} Puedes descargarla o pulsar Generar clip otra vez.${extraDir}`;
+            const extraDir = saldo || yaExplica ? "" : textoDirectorStatus(d);
+            const cierre = yaExplica
+                ? ""
+                : (saldo
+                    ? " Recarga Fal/Vidu o espera a Gemini y pulsa Generar clip otra vez."
+                    : " Puedes descargarla o pulsar Generar clip otra vez.");
+            status.textContent = saldo || yaExplica
+                ? `Placa lista (sin video). ${aviso}${cierre}`
+                : `Placa del clip lista — no es un video con actuación. ${aviso}${cierre}${extraDir}`;
         }
     } catch (e) {
         if (gen !== clipEstudioGen) return;
