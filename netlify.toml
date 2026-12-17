@@ -37,9 +37,9 @@
 [functions.estudio-clip]
   timeout = 120
 
-# Cada consulta es un GET corto a Modal. El clip en sí lo espera el navegador.
+# Consulta corta a Modal o a Gemini. Si el video ya está, lo descarga aquí.
 [functions.estudio-clip-ia]
-  timeout = 26
+  timeout = 60
 
 [functions.estudio-imagen]
   timeout = 120
