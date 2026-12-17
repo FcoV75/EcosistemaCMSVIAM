@@ -41,6 +41,18 @@
 [functions.estudio-clip-ia]
   timeout = 60
 
+[functions.estudio-ia-voz]
+  timeout = 26
+
+[functions.estudio-ia-musica]
+  timeout = 26
+
+[functions.estudio-ia-director]
+  timeout = 26
+
+[functions.estudio-ia-estado]
+  timeout = 60
+
 [functions.estudio-imagen]
   timeout = 120
 
