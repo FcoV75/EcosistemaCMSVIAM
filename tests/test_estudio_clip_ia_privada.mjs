@@ -23,12 +23,14 @@ const VIDEO = Buffer.alloc(800, 7).toString('base64');
 const {
   planIntentosClip,
   presupuestoPasoClip,
+  avisoHonestoClip,
 } = await import('../netlify/functions/estudio-clip.mjs');
 const { default: clipHandler } = await import('../netlify/functions/estudio-clip.mjs');
 const { default: estadoHandler } = await import('../netlify/functions/estudio-clip-ia.mjs');
 const {
   TOPE_IA_PRIVADA_MS,
   GRACIA_TOPE_IA_MS,
+  avisoDuracionIa,
   iaPrivadaConfigurada,
   iniciarClipIaPrivada,
   consultarClipIaPrivada,
@@ -270,6 +272,11 @@ try {
   assert.equal(listo.data.tipo, 'video');
   assert.equal(listo.data.mime, 'video/mp4');
   assert.equal(listo.data.duracionSeg, 5);
+  assert.match(listo.data.aviso, /5 s/);
+  assert.match(listo.data.aviso, /121 cuadros a 24 fps/);
+  assert.equal(/Pediste/.test(listo.data.aviso), false);
+  assert.match(avisoDuracionIa(5, 8), /Pediste 8 s/);
+  assert.match(avisoDuracionIa(5, 12), /no se alarga ni se encadena/);
   assert.equal(listo.data.video_base64, VIDEO);
   assert.equal(listo.data.actuacion, true);
   assert.deepEqual(calls, [`${URL_IA}/v1/clip`, `${URL_IA}/v1/clip/job-ok`]);
@@ -318,7 +325,12 @@ try {
     if (u.includes('/v1beta/interactions')) return geminiListo();
     throw new Error(`no debe llamar ${u}`);
   };
-  const falloInicio = await invocarClip({ prompt: PROMPT, duracionSeg: 8 });
+  const falloInicio = await invocarClip({
+    prompt: PROMPT,
+    duracionSeg: 8,
+    imagen_base64: PLACA,
+    mime: 'image/jpeg',
+  });
   assert.equal(falloInicio.result?.trabajo_id, 'job-fallo');
   const falloEstado = await invocarEstado({
     trabajo_id: falloInicio.result.trabajo_id,
@@ -394,6 +406,90 @@ try {
   });
   assert.equal(tope.accion, 'respaldo');
   assert.equal(tope.motivo, 'timeout');
+
+  // Solo texto: se crea la imagen y se manda. Wan no recibe un POST sin foto.
+  calls.length = 0;
+  cuerpoIa = null;
+  const foto = Buffer.alloc(5000, 4).toString('base64');
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes(':generateContent')) {
+      return respuestaJson({
+        candidates: [{
+          content: {
+            parts: [{ inlineData: { mimeType: 'image/jpeg', data: foto } }],
+          },
+        }],
+      });
+    }
+    if (u === `${URL_IA}/v1/clip` && opts.method === 'POST') {
+      cuerpoIa = JSON.parse(opts.body || '{}');
+      return respuestaJson({ trabajo_id: 'job-texto', estado: 'en_proceso' });
+    }
+    throw new Error(`no debe llamar ${u}`);
+  };
+  const soloTexto = await invocarClip({ prompt: PROMPT, duracionSeg: 8 });
+  assert.equal(soloTexto.result?.pendiente, true);
+  assert.equal(soloTexto.result?.trabajo_id, 'job-texto');
+  assert.equal(Object.hasOwn(cuerpoIa, 'movimiento_camara'), false);
+  assert.equal(Object.hasOwn(cuerpoIa, 'imagen_base64'), true);
+  assert.match(cuerpoIa.imagen_base64, /^data:image\/jpeg;base64,/);
+  assert.ok(calls[0].includes(':generateContent'));
+  assert.equal(calls.at(-1), `${URL_IA}/v1/clip`);
+  assert.equal(calls.some((u) => u.includes('/interactions')), false);
+
+  // Si no hay imagen, no se llama a Wan (respondería usar_respaldo al instante).
+  calls.length = 0;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.startsWith(URL_IA)) throw new Error('Wan no debe recibir un POST sin imagen');
+    if (u.includes('/v1beta/interactions') && opts.method === 'POST') return geminiListo();
+    return respuestaJson({ error: { message: 'sin imagen' } }, 500);
+  };
+  const sinFoto = await invocarClip({ prompt: PROMPT, duracionSeg: 8 });
+  assert.equal(sinFoto.result?.fuente, 'gemini-veo:gemini-omni-1.1-flash');
+  assert.equal(calls.some((u) => u.startsWith(URL_IA)), false);
+  assert.ok(sinFoto.events.some((e) => e.registro?.paso === 'placa_ia' && e.registro?.ok === false));
+
+  // El aviso nombra a cada proveedor, incluida la IA privada y Gemini.
+  calls.length = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    calls.push(u);
+    return respuestaJson({
+      usar_respaldo: true,
+      error: { message: 'unavailable' },
+      detail: 'Exhausted balance. User is locked.',
+      err_code: 'CreditInsufficient',
+      credits: 0,
+      state: 'failed',
+    }, u.startsWith(URL_IA) ? 200 : 403);
+  };
+  const honesto = await invocarClip({
+    prompt: PROMPT,
+    duracionSeg: 8,
+    imagen_base64: PLACA,
+    mime: 'image/jpeg',
+  });
+  assert.equal(honesto.result?.tipo, 'cinematico');
+  const aviso = honesto.result?.aviso || '';
+  assert.match(aviso, /IA privada/);
+  assert.match(aviso, /Gemini \(gemini-omni-1\.1-flash\)/);
+  assert.match(aviso, /Vidu: sin crédito/);
+  assert.match(aviso, /Fal: sin crédito/);
+  assert.ok(aviso.indexOf('IA privada') < aviso.indexOf('Gemini'));
+  assert.ok(aviso.indexOf('Gemini') < aviso.indexOf('Vidu'));
+  assert.ok(aviso.indexOf('Vidu') < aviso.indexOf('Fal'));
+  assert.equal(/espera a Gemini/.test(aviso), false);
+  const unitario = avisoHonestoClip([
+    'ia-privada usar_respaldo',
+    'gemini-veo:gemini-omni-1.1-flash timeout_operacion',
+    'vidu-i2v CreditInsufficient',
+    'fal-i2v Exhausted balance',
+  ], 8);
+  assert.match(unitario, /menos de 30 s/);
 
   // Variables ausentes: ni un fetch a la IA privada; Gemini sigue primero.
   delete process.env.IA_PRIVADA_URL;
