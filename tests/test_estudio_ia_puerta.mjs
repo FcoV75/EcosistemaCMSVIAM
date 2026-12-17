@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+
+const envSnap = { ...process.env };
+delete process.env.IA_PRIVADA_CLAVE;
+delete process.env.IA_PRIVADA_VOZ_URL;
+delete process.env.IA_PRIVADA_MUSICA_URL;
+delete process.env.IA_PRIVADA_DIRECTOR_URL;
+delete process.env.ECOSISTEMA_SESSION_SECRET;
+delete process.env.RAILWAY_INTERNAL_SECRET;
+
+const {
+  URLS_MODAL_DEFECTO,
+  urlClaseIa,
+  cuerpoPuerta,
+  iniciarTrabajoIa,
+  consultarTrabajoIa,
+  mensajeIaClaro,
+} = await import('../netlify/functions/lib/estudio-ia-puerta.mjs');
+const { enforceRateLimit } = await import('../netlify/functions/lib/railway-guard.mjs');
+const { default: vozHandler } = await import('../netlify/functions/estudio-ia-voz.mjs');
+
+const originalFetch = globalThis.fetch;
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+try {
+  assert.equal(URLS_MODAL_DEFECTO.voz, 'https://fcov75--ia-privada-estudio-voz-servir.us-east.modal.run');
+  assert.equal(URLS_MODAL_DEFECTO.musica, 'https://fcov75--ia-privada-estudio-musica-servir.us-east.modal.run');
+  assert.equal(URLS_MODAL_DEFECTO.director, 'https://fcov75--ia-privada-estudio-director-servir.us-east.modal.run');
+  assert.equal(urlClaseIa('voz', {}), URLS_MODAL_DEFECTO.voz);
+  assert.equal(urlClaseIa('voz', { IA_PRIVADA_VOZ_URL: 'https://voz.example/puerta' }), 'https://voz.example/puerta');
+  assert.equal(urlClaseIa('voz', { IA_PRIVADA_VOZ_URL: 'http://inseguro.example' }), '');
+
+  const letra = cuerpoPuerta('letra', { tema: 'un anillo', estilo: 'balada', duracion_s: 30 });
+  assert.equal(letra.tema, 'un anillo');
+  assert.equal(letra.idioma, 'es');
+  const director = cuerpoPuerta('director', {
+    tema: 'un anillo que vuelve',
+    tipo: 'anuncio',
+    duracion_s: 30,
+    formato: '9:16',
+    marca: 'Casa',
+    producto: 'anillo',
+    personajes: [{ nombre: 'Ana', voz: 'es-mx' }],
+  });
+  assert.equal(director.tipo, 'anuncio');
+  assert.equal(director.personajes[0].nombre, 'Ana');
+  assert.equal(cuerpoPuerta('director', { tema: 'x', tipo: 'anuncio', duracion_s: 10, formato: '9:16' }).error.includes('30'), true);
+
+  assert.match(mensajeIaClaro(0, {}, 'director'), /no tiene clave/);
+
+  const cuota = await enforceRateLimit({ sub: 'user-1', tier: 'free' }, 'estudio_ia_director');
+  assert.equal(cuota.ok, false);
+  assert.match(cuota.error, /Premium/);
+
+  process.env.IA_PRIVADA_CLAVE = 'CLAVE!SECRETA!NO!LOG';
+  assert.match(mensajeIaClaro(404, {}, 'voz'), /no está desplegada/);
+  let visto = null;
+  globalThis.fetch = async (url, opts = {}) => {
+    visto = { url: String(url), auth: opts.headers.Authorization, body: JSON.parse(opts.body) };
+    return json({ ok: true, trabajo_id: 'abc123', estado: 'en_proceso' });
+  };
+  const arranque = await iniciarTrabajoIa('voz', { texto: 'Hola, soy AllDiamante.', formato: 'mp3' });
+  assert.equal(arranque.pendiente, true);
+  assert.equal(arranque.clase, 'voz');
+  assert.equal(visto.url, `${URLS_MODAL_DEFECTO.voz}/v1/voz`);
+  assert.equal(visto.auth, 'Bearer CLAVE!SECRETA!NO!LOG');
+  assert.equal(visto.body.texto, 'Hola, soy AllDiamante.');
+  assert.equal(visto.body.formato, 'mp3');
+  assert.equal(JSON.stringify(arranque).includes('CLAVE!SECRETA'), false);
+
+  globalThis.fetch = async (url) => {
+    assert.match(String(url), /\/v1\/voz\/abc123$/);
+    return json({
+      estado: 'listo',
+      audio_base64: 'A'.repeat(1200),
+      mime: 'audio/mpeg',
+      trabajo_id: 'abc123',
+    });
+  };
+  const listo = await consultarTrabajoIa({
+    clase: 'voz',
+    ruta: 'voz',
+    trabajoId: arranque.trabajo_id,
+    iniciadoEn: arranque.iniciado_en,
+    sello: arranque.sello,
+  });
+  assert.equal(listo.estado, 'listo');
+  assert.equal(listo.audio_base64.length, 1200);
+
+  globalThis.fetch = async () => json({ estado: 'fallo', motivo: 'modelo apagado', ok: false });
+  const fallo = await consultarTrabajoIa({
+    clase: 'voz',
+    ruta: 'voz',
+    trabajoId: arranque.trabajo_id,
+    iniciadoEn: arranque.iniciado_en,
+    sello: arranque.sello,
+  });
+  assert.equal(fallo.estado, 'fallo');
+  assert.match(fallo.error, /modelo apagado/);
+  assert.equal(fallo.error.includes('CLAVE!SECRETA'), false);
+
+  globalThis.fetch = async () => json({ ok: true, trabajo_id: 'avatar1', estado: 'en_proceso' });
+  const avatar = await iniciarTrabajoIa('avatar', {
+    texto: 'Hola',
+    imagen_base64: 'C'.repeat(80),
+  });
+  globalThis.fetch = async () => json({
+    estado: 'listo',
+    video_base64: 'B'.repeat(4_000_001),
+    mime: 'video/mp4',
+  });
+  const enorme = await consultarTrabajoIa({
+    clase: 'voz',
+    ruta: 'avatar',
+    trabajoId: avatar.trabajo_id,
+    iniciadoEn: avatar.iniciado_en,
+    sello: avatar.sello,
+  });
+  assert.match(enorme.error, /demasiado grande|no se pudo guardar/);
+
+  globalThis.fetch = async () => json({ ok: true, trabajo_id: 'voz1234', estado: 'en_proceso' });
+  const response = await vozHandler(new Request('http://localhost/.netlify/functions/estudio-ia-voz', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ruta: 'voz', texto: 'Hola' }),
+  }));
+  const payload = await response.json();
+  assert.equal(payload.pendiente, true);
+  assert.equal(JSON.stringify(payload).includes('CLAVE!SECRETA'), false);
+
+  console.log('test_estudio_ia_puerta: ok');
+} finally {
+  globalThis.fetch = originalFetch;
+  for (const key of Object.keys(process.env)) {
+    if (!(key in envSnap)) delete process.env[key];
+  }
+  Object.assign(process.env, envSnap);
+}

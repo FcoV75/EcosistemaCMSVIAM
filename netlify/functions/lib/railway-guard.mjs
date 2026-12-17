@@ -12,6 +12,14 @@ export const RATE_LIMITS = {
   estudio: { free: 3, premium: 20, windowMs: 86400000 },
   estudio_voz: { free: 3, premium: 20, windowMs: 86400000 },
   estudio_clip: { free: 1, premium: 5, windowMs: 86400000 },
+  estudio_ia_voz: { free: 2, premium: 10, windowMs: 86400000 },
+  estudio_ia_transcribir: { free: 2, premium: 10, windowMs: 86400000 },
+  estudio_ia_avatar: { free: 1, premium: 4, windowMs: 86400000 },
+  estudio_ia_letra: { free: 3, premium: 15, windowMs: 86400000 },
+  estudio_ia_musica: { free: 1, premium: 4, windowMs: 86400000 },
+  estudio_ia_mezcla: { free: 2, premium: 8, windowMs: 86400000 },
+  // Una pieza de 30–60 s ronda 1 USD de GPU. Gratis no entra; Premium, una al día.
+  estudio_ia_director: { free: 0, premium: 1, windowMs: 86400000 },
 };
 
 const CORS_HEADERS = {
@@ -77,6 +85,13 @@ export async function enforceRateLimit(payload, action) {
     if (!limits || payload?.sub === 'legacy-open') return { ok: true };
     const tier = payload.tier === 'premium' ? 'premium' : 'free';
     const max = limits[tier];
+    if (action === 'estudio_ia_director' && max === 0) {
+      return {
+        ok: false,
+        status: 429,
+        error: 'El director (pieza de 30–60 s, cerca de 1 USD de GPU) está en Premium: 1 al día.',
+      };
+    }
     const key = `${action}:${tier}:${payload.sub}`;
     const result = await consumeRateLimit(key, max, limits.windowMs);
     if (!result.allowed) {
@@ -86,8 +101,22 @@ export async function enforceRateLimit(payload, action) {
         estudio: 'Estudio IA',
         render: 'renders',
         transcribe: 'transcripciones',
+        estudio_ia_voz: 'locución AllDiamante',
+        estudio_ia_transcribir: 'transcripciones AllDiamante',
+        estudio_ia_avatar: 'avatares con lipsync',
+        estudio_ia_letra: 'letras AllDiamante',
+        estudio_ia_musica: 'canciones AllDiamante',
+        estudio_ia_mezcla: 'mezclas de voz y música',
+        estudio_ia_director: 'piezas del director',
       };
       const etiqueta = nombres[action] || action;
+      if (action === 'estudio_ia_director' && max === 0) {
+        return {
+          ok: false,
+          status: 429,
+          error: 'El director (pieza de 30–60 s, cerca de 1 USD de GPU) está en Premium: 1 al día.',
+        };
+      }
       return {
         ok: false,
         status: 429,

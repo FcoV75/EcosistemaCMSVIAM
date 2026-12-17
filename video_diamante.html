@@ -556,6 +556,7 @@
                 <button type="button" class="tab-estudio" data-tab="movimiento">🎥 Movimiento</button>
                 <button type="button" class="tab-estudio" data-tab="clip">✨ Clip IA</button>
                 <button type="button" class="tab-estudio" data-tab="midi">🎹 MIDI</button>
+                <button type="button" class="tab-estudio" data-tab="alldiamante">💎 AllDiamante</button>
             </div>
             <div id="panel-estudio-imagen" class="panel-estudio activo">
                 <p style="font-size:0.82rem;color:#BCB4B4;margin:0 0 10px;">Describe la escena con sentido completo. El Director Semántico arma el cuadro (personas, objetos, acciones e inferencias). No hace falta listar cada detalle obvio: si el camaleón camina por hielo y desierto, entenderá el cambio de color.</p>
@@ -729,6 +730,59 @@
                 </div>
                 <span id="status-midi-estudio" class="status-archivo" style="display:block;margin-top:8px;"></span>
             </div>
+            <div id="panel-estudio-alldiamante" class="panel-estudio">
+                <p style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">Voz, transcripción, avatar, canción y director de AllDiamante. Si el servicio no está desplegado, te lo decimos claro. El clip de la pestaña Clip IA no cambia.</p>
+                <div class="grupo-control">
+                    <label for="alldiamante-herramienta">Herramienta</label>
+                    <select id="alldiamante-herramienta" class="select-tipografia">
+                        <option value="voz">Locución en español</option>
+                        <option value="transcribir">Transcribir audio</option>
+                        <option value="avatar">Avatar con lipsync</option>
+                        <option value="letra">Letra de canción</option>
+                        <option value="musica">Canción</option>
+                        <option value="mezcla">Mezclar locución y música</option>
+                        <option value="director">Director (30–60 s)</option>
+                    </select>
+                </div>
+                <div id="alldiamante-voz">
+                    <textarea id="alldiamante-texto" class="pizarra-letra" style="min-height:80px;" placeholder="Texto de la locución o de lo que debe decir el avatar"></textarea>
+                    <label class="chk-movimiento"><input type="checkbox" id="alldiamante-clonar"> Clonar una voz de referencia (solo la tuya, o con permiso de quien habla)</label>
+                    <input type="file" id="alldiamante-ref" accept="audio/*">
+                </div>
+                <div id="alldiamante-archivos" style="display:none;">
+                    <label>Audio, foto o video<input type="file" id="alldiamante-archivo" accept="audio/*,image/*,video/mp4"></label>
+                    <label>Segundo archivo (música o audio del avatar)<input type="file" id="alldiamante-archivo-2" accept="audio/*"></label>
+                </div>
+                <div id="alldiamante-cancion" style="display:none;">
+                    <input id="alldiamante-tema" class="input-texto-premium" placeholder="Tema de la letra o la canción">
+                    <input id="alldiamante-estilo" class="input-texto-premium" placeholder="Estilo o género" value="pop latino">
+                    <label class="chk-movimiento"><input type="checkbox" id="alldiamante-instrumental"> Instrumental, sin canto</label>
+                    <label>Duración (10–120 s)<input type="number" id="alldiamante-duracion" min="10" max="120" value="30"></label>
+                </div>
+                <div id="alldiamante-director" style="display:none;">
+                    <p style="font-size:0.82rem;color:#E8DDB5;">Una pieza tarda unos 10–20 minutos. Puedes cerrar la página: el trabajo queda en este navegador y puedes volver a consultarlo.</p>
+                    <textarea id="alldiamante-brief" class="pizarra-letra" style="min-height:70px;" placeholder="Tema de la pieza"></textarea>
+                    <select id="alldiamante-tipo" class="select-tipografia">
+                        <option value="minidrama">Minidrama</option>
+                        <option value="video_cancion">Video canción</option>
+                        <option value="anuncio">Anuncio</option>
+                    </select>
+                    <select id="alldiamante-formato" class="select-tipografia">
+                        <option value="9:16">9:16</option>
+                        <option value="16:9">16:9</option>
+                    </select>
+                    <label>Segundos (30–60)<input type="number" id="alldiamante-director-seg" min="30" max="60" value="30"></label>
+                    <input id="alldiamante-marca" class="input-texto-premium" placeholder="Marca" value="AllDiamanteAI">
+                    <input id="alldiamante-producto" class="input-texto-premium" placeholder="Producto (opcional)">
+                    <label>Foto del producto<input type="file" id="alldiamante-producto-foto" accept="image/*"></label>
+                    <input id="alldiamante-personaje" class="input-texto-premium" placeholder="Nombre del personaje (opcional)">
+                    <div id="alldiamante-etapas" style="margin-top:8px;"></div>
+                </div>
+                <button type="button" class="btn-viam-subir" id="btn-alldiamante">Generar</button>
+                <button type="button" class="btn-viam-subir" id="btn-alldiamante-reanudar" style="display:none;">Reanudar director</button>
+                <div id="alldiamante-preview" style="margin-top:10px;"></div>
+                <span id="status-alldiamante" class="status-archivo" style="display:block;margin-top:8px;"></span>
+            </div>
         </div>
 
         <div class="seccion-panel">
@@ -859,5 +913,6 @@
     <script src="/Assets/ecosistema-cuenta.js"></script>
     <script src="/Assets/ecosistema-banner.js" defer></script>
     <script src="video_diamante.js"></script>
+    <script src="video_diamante_ia.js"></script>
 </body>
 </html>
