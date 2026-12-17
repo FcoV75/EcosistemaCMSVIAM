@@ -51,7 +51,8 @@ try {
   assert.equal(result?.actuacion, true);
   assert.equal(body?.model, 'gemini-omni-1.1-flash');
   assert.equal(body?.response_format?.delivery, 'uri');
-  assert.equal(body?.background, false);
+  assert.equal(body?.background, true);
+  assert.equal(body?.store, true);
   assert.ok(!calls.some((c) => c.url.includes('predictLongRunning')));
   assert.ok(!calls.some((c) => c.url.includes('veo-3')));
   assert.equal(calls.length, 2);

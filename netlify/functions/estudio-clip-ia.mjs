@@ -11,6 +11,10 @@ import {
   duracionVisibleIa,
   leerVideoIa,
 } from './lib/estudio-ia-privada.mjs';
+import {
+  consultarOperacionGemini,
+  descargaGeminiValida,
+} from './lib/estudio-gemini-video.mjs';
 
 function respuestaVideo(video) {
   const real = duracionVisibleIa(video.duracionSeg);
@@ -38,7 +42,7 @@ async function descargar(url) {
   const trabajoId = url.searchParams.get('descarga') || '';
   const exp = url.searchParams.get('exp') || '';
   const firma = url.searchParams.get('firma') || '';
-  if (!descargaIaValida(trabajoId, exp, firma)) {
+  if (!descargaIaValida(trabajoId, exp, firma) && !descargaGeminiValida(trabajoId, exp, firma)) {
     return jsonResponse({ error: 'El enlace del clip ya no es válido.' }, 404);
   }
   try {
@@ -77,19 +81,52 @@ export default async (req) => {
     return jsonResponse({ error: 'JSON inválido.' }, 400);
   }
 
-  const consulta = await consultarClipIaPrivada({
-    trabajoId: body.trabajo_id,
-    iniciadoEn: body.iniciado_en,
-    sello: body.sello,
-  });
+  const esGemini = body.proveedor === 'gemini' || body.operacion_id;
+  const consulta = esGemini
+    ? await consultarOperacionGemini({
+      operacionId: body.operacion_id,
+      iniciadoEn: body.iniciado_en,
+      duracionSeg: body.duracion_seg,
+      sello: body.sello,
+    })
+    : await consultarClipIaPrivada({
+      trabajoId: body.trabajo_id,
+      iniciadoEn: body.iniciado_en,
+      sello: body.sello,
+    });
 
   if (consulta.accion === 'rechazo') {
     return jsonResponse({ error: 'Consulta no válida.' }, 400);
   }
   if (consulta.accion === 'esperar') {
-    return jsonResponse({ estado: 'en_proceso', trabajo_id: body.trabajo_id });
+    return jsonResponse({
+      estado: 'en_proceso',
+      proveedor: esGemini ? 'gemini' : 'ia-privada',
+      trabajo_id: body.trabajo_id,
+      operacion_id: body.operacion_id,
+    });
   }
-  if (consulta.accion === 'video') return respuestaVideo(consulta);
+  if (consulta.accion === 'video') {
+    if (esGemini) {
+      const real = Number(consulta.duracionSeg) || duracionVisibleIa(consulta.duracionSeg);
+      return jsonResponse({
+        success: true,
+        estado: 'listo',
+        tipo: 'video',
+        mime: consulta.mime || 'video/mp4',
+        fuente: consulta.fuente || 'gemini-veo:gemini-omni-1.1-flash',
+        actuacion: true,
+        sin_actuacion: false,
+        duracionSeg: real,
+        aviso: `Gemini filmó ${real} s, la duración pedida al modelo. No se estira el clip.`,
+        video_base64: consulta.video_base64 && consulta.video_base64.length <= MAX_VIDEO_BASE64_CHARS
+          ? consulta.video_base64
+          : undefined,
+        video_url: consulta.video_url,
+      });
+    }
+    return respuestaVideo(consulta);
+  }
   return jsonResponse({
     usar_respaldo: true,
     motivo: consulta.motivo || 'fallo',

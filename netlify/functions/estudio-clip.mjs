@@ -7,6 +7,10 @@ import {
   iniciarClipIaPrivada,
   reclamarContinuacionIa,
 } from './lib/estudio-ia-privada.mjs';
+import {
+  iniciarOperacionGemini,
+  reclamarContinuacionGemini,
+} from './lib/estudio-gemini-video.mjs';
 import { clamp, limitesClipPara } from './lib/estudio-limites.mjs';
 import {
   expandirPromptVisual,
@@ -152,8 +156,11 @@ function fraseIaPrivada(err) {
 
 function fraseGemini(err) {
   const e = String(err || '');
-  if (/sin_margen|timeout|skip_wait/i.test(e)) {
-    return 'Gemini (gemini-omni-1.1-flash): se intentó y no terminó; el streaming de Netlify corta ~60 s y a ese modelo le quedan menos de 30 s';
+  if (/timeout/i.test(e)) {
+    return 'Gemini (gemini-omni-1.1-flash): no terminó dentro de 4.5 min';
+  }
+  if (/sin_margen|skip_wait/i.test(e)) {
+    return 'Gemini (gemini-omni-1.1-flash): no se llegó a encolar';
   }
   return 'Gemini (gemini-omni-1.1-flash): no entregó video';
 }
@@ -673,105 +680,41 @@ async function esperarInteraccionGemini(data, apiKey, timeoutMs) {
  * como base64 `data` o como `uri` (delivery=uri; archivos >4MB).
  * Los modelos Veo preview se apagaron el 22 oct 2026.
  */
-export async function generarClipGeminiVeoT2V(promptEn, segundos, maxWaitMs = 68000) {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey || maxWaitMs < 9000) return null;
-  const dur = duracionClipParaProveedor('veo-t2v', segundos, maxWaitMs);
-  const prompt = String(promptEn || '').slice(0, 1800);
-  if (!prompt) return null;
-
-  const tStart = Date.now();
-  let ultimoError = null;
-  for (const model of modelosVideoGemini()) {
-    const left = maxWaitMs - (Date.now() - tStart);
-    if (left < 9000) break;
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/interactions?key=${apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          input: `${prompt}. Duration: ${dur} seconds. Real subject motion, continuous cinematic 16:9 video, not a still image, no slideshow, no text, no watermark.`,
-          response_format: {
-            type: 'video',
-            aspect_ratio: '16:9',
-            resolution: '720p',
-            delivery: 'uri',
-          },
-          generation_config: {
-            video_config: { task: 'text_to_video' },
-          },
-          background: false,
-          store: false,
-          stream: false,
-        }),
-        signal: AbortSignal.timeout(Math.min(left - 1000, Math.max(8000, left))),
-      });
-      const queued = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        console.warn('Gemini video:', model, r.status, JSON.stringify(queued).slice(0, 220));
-        ultimoError = { error: `gemini-veo:${model} ${resumenProveedor(r.status, queued)}` };
-        continue;
-      }
-      const waitLeft = Math.max(6000, maxWaitMs - (Date.now() - tStart));
-      const done = await esperarInteraccionGemini(queued, apiKey, waitLeft);
-      const estado = String(done?.status || '').toLowerCase();
-      if (done?.error || estado === 'failed' || estado === 'error') {
-        ultimoError = { error: `gemini-veo:${model} ${JSON.stringify(done?.error || done?.status).slice(0, 220)}` };
-        continue;
-      }
-      if (estado && estado !== 'completed' && !partesVideoInteraccion(done).length) {
-        ultimoError = { error: `gemini-veo:${model} timeout_operacion` };
-        continue;
-      }
-      const partes = partesVideoInteraccion(done);
-      for (const part of partes) {
-        const inline = videoInlineDeParte(part);
-        if (inline) {
-          return {
-            ...inline,
-            fuente: `gemini-veo:${model}`,
-            actuacion: true,
-          };
-        }
-      }
-      const conUri = partes.find((part) => part.uri || part.url) || buscarVideoGemini(done);
-      const uri = conUri?.uri || conUri?.url;
-      if (uri) {
-        const descargado = await descargarVideoGemini(
-          uri,
-          apiKey,
-          Math.min(20000, Math.max(6000, maxWaitMs - (Date.now() - tStart))),
-        );
-        if (descargado?.video_base64) {
-          return {
-            video_base64: descargado.video_base64,
-            mime: descargado.mime || conUri.mime || conUri.mime_type || 'video/mp4',
-            fuente: `gemini-veo:${model}`,
-            actuacion: true,
-          };
-        }
-        if (descargado?.error) {
-          ultimoError = { error: `gemini-veo:${model} ${descargado.error}` };
-          continue;
-        }
-      }
-      const legacy = buscarVideoGemini(done);
-      if (legacy?.video_base64) {
-        return {
-          video_base64: legacy.video_base64,
-          mime: legacy.mime || 'video/mp4',
-          fuente: `gemini-veo:${model}`,
-          actuacion: true,
-        };
-      }
-      ultimoError = { error: `gemini-veo:${model} respuesta sin video utilizable` };
-    } catch (err) {
-      console.warn('Gemini video:', model, err?.name || err?.message || err);
-      ultimoError = { error: `gemini-veo:${model} ${err?.message || err?.name || err}` };
-    }
+/**
+ * Arranca Gemini sin esperar el rodaje. Si la API ya trae el video, lo entrega.
+ * Si solo devuelve el id, `pendiente` para que el navegador sondee.
+ */
+export async function generarClipGeminiVeoT2V(promptEn, segundos, maxWaitMs = 12000, sub = '') {
+  const arranque = await iniciarOperacionGemini({
+    prompt: promptEn,
+    segundos: duracionClipParaProveedor('veo-t2v', segundos, maxWaitMs),
+    sub,
+    maxWaitMs,
+  });
+  if (arranque.accion === 'video') {
+    return {
+      video_base64: arranque.video_base64,
+      video_url: arranque.video_url,
+      mime: arranque.mime || 'video/mp4',
+      fuente: arranque.fuente,
+      actuacion: true,
+      duracionSeg: arranque.duracionSeg,
+    };
   }
-  return ultimoError;
+  if (arranque.accion === 'pendiente') {
+    return {
+      pendiente: true,
+      operacion_id: arranque.operacion_id,
+      iniciado_en: arranque.iniciado_en,
+      tope_ms: arranque.tope_ms,
+      duracionSeg: arranque.duracionSeg,
+      sello: arranque.sello,
+      continuacion: arranque.continuacion,
+      continuacion_exp: arranque.continuacion_exp,
+      fuente: arranque.fuente,
+    };
+  }
+  return arranque.error ? { error: arranque.error } : null;
 }
 
 function corsHeaders() {
@@ -863,9 +806,13 @@ export default async (req) => {
 
   // El respaldo de un trabajo ya encolado no vuelve a cobrar el clip del día.
   const saltarIa = body.saltar_ia_privada === true;
-  const continuacionOk = saltarIa
-    ? await reclamarContinuacionIa(body, auth.payload?.sub || '')
-    : false;
+  const saltarGemini = body.saltar_gemini === true;
+  const sub = auth.payload?.sub || '';
+  let continuacionOk = false;
+  if (saltarIa || saltarGemini) {
+    continuacionOk = await reclamarContinuacionIa(body, sub);
+    if (!continuacionOk) continuacionOk = await reclamarContinuacionGemini(body, sub);
+  }
   if (!continuacionOk) {
     const rate = await enforceRateLimit(auth.payload, 'estudio_clip');
     if (!rate.ok) return jsonResponse({ error: rate.error }, rate.status);
@@ -894,6 +841,13 @@ export default async (req) => {
     write({ type: 'status', msg: `Creando clip de ${duracion} s (actuación del sujeto)…` });
 
     const erroresProveedor = [];
+    const previosOk = /^(ia-privada|gemini-veo) (timeout|fallo|usar_respaldo|sin_imagen|sin_config|red)$/;
+    if (Array.isArray(body.errores_previos)) {
+      for (const previo of body.errores_previos) {
+        const texto = String(previo || '');
+        if (previosOk.test(texto)) erroresProveedor.push(texto);
+      }
+    }
     const placaIn = String(body.imagen_base64 || body.placa_base64 || '').trim();
     const claves = clavesVideoClip();
     const conPlacaCliente = placaIn.length > 80;
@@ -1017,6 +971,7 @@ export default async (req) => {
     let nativo = null;
     let motivoFallback = '';
     let proveedoresIntentados = false;
+    let pendienteGemini = null;
 
     const tomarVideo = (resultado) => {
       if (resultado?.video_url || resultado?.video_base64) {
@@ -1053,7 +1008,25 @@ export default async (req) => {
       'fal-t2v': 'Filmando video nativo Fal…',
     };
     const ejecutarPaso = async (paso) => {
-      if (nativo?.video_url || nativo?.video_base64) return;
+      if (nativo?.video_url || nativo?.video_base64 || pendienteGemini) return;
+      if (paso === 'veo-t2v') {
+        if (saltarGemini) {
+          mark(paso, false, 'saltado');
+          return;
+        }
+        write({ type: 'status', msg: 'Encolando video Gemini…' });
+        proveedoresIntentados = true;
+        const resultado = await generarClipGeminiVeoT2V(motionPrompt || promptEn, duracion, 12000, guard.payload?.sub || '');
+        if (resultado?.pendiente && resultado.operacion_id) {
+          pendienteGemini = resultado;
+          mark(paso, true, 'encolado');
+          return;
+        }
+        const ok = tomarVideo(resultado);
+        if (!ok && !resultado?.error) erroresProveedor.push('gemini-veo sin_video');
+        mark(paso, ok, ok ? (resultado?.fuente || 'ok') : (resultado?.error || 'sin_video'));
+        return;
+      }
       if (pasadoSoftDeadline(inicio)) return;
       if (paso.startsWith('vidu') && proveedorViduBloqueado(erroresProveedor)) return;
       if (paso.startsWith('fal') && proveedorFalBloqueado(erroresProveedor)) return;
@@ -1100,6 +1073,26 @@ export default async (req) => {
     if (pasos.includes('veo-t2v')) {
       await ejecutarPaso('veo-t2v');
       if (nativo?.video_url || nativo?.video_base64) return entregarVideo();
+      if (pendienteGemini?.operacion_id) {
+        return {
+          success: true,
+          pendiente: true,
+          proveedor: 'gemini',
+          operacion_id: pendienteGemini.operacion_id,
+          iniciado_en: pendienteGemini.iniciado_en,
+          tope_ms: pendienteGemini.tope_ms,
+          sello: pendienteGemini.sello,
+          continuacion: pendienteGemini.continuacion,
+          continuacion_exp: pendienteGemini.continuacion_exp,
+          duracion_pedida: duracion,
+          duracionSeg: pendienteGemini.duracionSeg || duracion,
+          fuente: pendienteGemini.fuente,
+          errores_proveedor: erroresProveedor.slice(0, 4),
+          imagen_base64: cine?.imagen_base64,
+          mime: cine?.mime,
+          registro,
+        };
+      }
     }
 
     // Placa después de Gemini si la IA privada no la armó ya. Vidu/Fal I2V la necesitan.

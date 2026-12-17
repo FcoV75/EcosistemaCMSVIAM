@@ -489,7 +489,7 @@ try {
     'vidu-i2v CreditInsufficient',
     'fal-i2v Exhausted balance',
   ], 8);
-  assert.match(unitario, /menos de 30 s/);
+  assert.match(unitario, /4\.5 min/);
 
   // Variables ausentes: ni un fetch a la IA privada; Gemini sigue primero.
   delete process.env.IA_PRIVADA_URL;
