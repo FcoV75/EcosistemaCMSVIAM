@@ -18,6 +18,8 @@ export const RATE_LIMITS = {
   estudio_ia_letra: { free: 3, premium: 15, windowMs: 86400000 },
   estudio_ia_musica: { free: 1, premium: 4, windowMs: 86400000 },
   estudio_ia_mezcla: { free: 2, premium: 8, windowMs: 86400000 },
+  estudio_ia_partituras: { free: 1, premium: 3, windowMs: 86400000 },
+  estudio_ia_imagen: { free: 2, premium: 8, windowMs: 86400000 },
   // Una pieza de 30–60 s ronda 1 USD de GPU. Gratis no entra; Premium, una al día.
   estudio_ia_director: { free: 0, premium: 1, windowMs: 86400000 },
 };
@@ -107,6 +109,8 @@ export async function enforceRateLimit(payload, action) {
         estudio_ia_letra: 'letras de canción',
         estudio_ia_musica: 'canciones',
         estudio_ia_mezcla: 'mezclas de voz y música',
+        estudio_ia_partituras: 'partituras',
+        estudio_ia_imagen: 'imágenes FLUX',
         estudio_ia_director: 'piezas del director',
       };
       const etiqueta = nombres[action] || action;

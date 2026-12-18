@@ -65,6 +65,8 @@ try {
     'midi',
     'ia-letra',
     'ia-musica',
+    'ia-partituras',
+    'ia-imagen',
     'ia-avatar',
     'ia-director',
     'alldiamante',
@@ -72,10 +74,12 @@ try {
   for (const nativa of PESTANAS_NATIVAS) {
     assert.equal(ids.includes(nativa.id), true);
   }
-  for (const oculta of ['chat', 'busqueda', 'transcribir', 'imagen_flux', 'mezcla']) {
+  for (const oculta of ['chat', 'busqueda', 'transcribir', 'mezcla']) {
     assert.equal(CAPACIDADES_IA[oculta].pestana, false);
     assert.equal(ids.includes(CAPACIDADES_IA[oculta].tabId || CAPACIDADES_IA[oculta].id), false);
   }
+  assert.equal(CAPACIDADES_IA.imagen_flux.pestana, true);
+  assert.equal(CAPACIDADES_IA.partituras.pestana, true);
 
   const conChat = conCapacidad({
     id: 'chat',
@@ -92,7 +96,7 @@ try {
   assert.equal(htmlPanel(conChat.chat).includes('data-campo="mensaje"'), true);
 
   let estado = { pestanas: pestanasVisibles(), activa: 'imagen', error: '' };
-  for (const id of ['letra', 'voz', 'movimiento', 'clip', 'midi', 'ia-letra', 'ia-musica', 'ia-avatar', 'ia-director', 'alldiamante']) {
+  for (const id of ['letra', 'voz', 'movimiento', 'clip', 'midi', 'ia-letra', 'ia-musica', 'ia-partituras', 'ia-imagen', 'ia-avatar', 'ia-director', 'alldiamante']) {
     estado = navegar(estado, id);
     assert.equal(estado.activa, id);
     assert.equal(estado.error, '');
@@ -119,7 +123,8 @@ try {
   assert.match(panelDirector, /max="60"/);
   assert.match(panelDirector, /data-accion="reanudar"/);
   assert.equal(htmlPanel(CAPACIDADES_IA.chat), '');
-  assert.equal(htmlPanel(CAPACIDADES_IA.imagen_flux), '');
+  assert.match(htmlPanel(CAPACIDADES_IA.imagen_flux), /FLUX\.2-klein-4B/);
+  assert.match(htmlPanel(CAPACIDADES_IA.imagen_flux), /data-campo="prompt"/);
   assert.equal(`${panelLetra}${panelMusica}${panelDirector}`.includes(CLAVE), false);
 
   const pagina = readFileSync(new URL('../video_diamante.html', import.meta.url), 'utf8');
@@ -230,7 +235,7 @@ try {
     pedir: async () => ({ estado: 'en_proceso' }),
   }), /tardó demasiado/);
 
-  for (const id of ['letra', 'musica', 'avatar', 'director']) {
+  for (const id of ['letra', 'musica', 'partituras', 'avatar', 'director']) {
     const cap = CAPACIDADES_IA[id];
     assert.equal(RUTAS_IA[cap.ruta].clase, cap.clase);
     assert.equal(RUTAS_IA[cap.ruta].ruta, cap.ruta);

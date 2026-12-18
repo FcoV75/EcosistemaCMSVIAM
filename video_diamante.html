@@ -311,6 +311,45 @@
         }
         .estudio-ia-resultado video,
         .estudio-ia-resultado audio { width: 100%; margin-top: 8px; }
+        .estudio-ia-resultado img.estudio-ia-foto {
+            width: 100%;
+            max-height: 420px;
+            object-fit: contain;
+            background: #201F1D;
+            border-radius: 8px;
+            margin-top: 8px;
+        }
+        .estudio-ia-avanzado {
+            margin: 8px 0 12px;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            border-radius: 8px;
+            padding: 8px 12px 12px;
+        }
+        .estudio-ia-avanzado summary {
+            cursor: pointer;
+            color: #E8DDB5;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        .estudio-ia-instrumentos {
+            border: 1px solid #403B3B;
+            border-radius: 8px;
+            padding: 8px 10px 10px;
+            margin: 0 0 10px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+            gap: 6px 10px;
+        }
+        .estudio-ia-instrumentos legend { color: #E8DDB5; padding: 0 6px; font-size: 0.85rem; }
+        .estudio-ia-check { color: #FDF5E6; font-size: 0.85rem; }
+        .estudio-ia-pieza {
+            margin-top: 12px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(212, 175, 55, 0.25);
+        }
+        .estudio-ia-pieza h3 { margin: 0 0 6px; color: #D4AF37; font-size: 1rem; }
+        .estudio-ia-meta { font-size: 0.85rem; color: #E8DDB5; margin: 6px 0; line-height: 1.45; }
+        a.estudio-ia-descarga { text-decoration: none; background: #1E90FF; }
         @media (max-width: 700px) {
             .tab-estudio { padding: 8px 10px; font-size: 0.82rem; }
         }
@@ -570,7 +609,7 @@
 
         <div class="seccion-panel" id="seccion-estudio-viam">
             <h2>✨ Estudio VIAM Creativo</h2>
-            <p id="hint-estudio" style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">El <strong>Director Semántico VIAM</strong> lee tu orden como un cuadro completo (sujetos, acciones, objetos, secuencia e inferencias lógicas — p. ej. un camaleón cambia de color en cada superficie). Imagen, clip, discurso, voz y MIDI parten de ese brief. <strong>Letra</strong>, <strong>Música</strong>, <strong>Avatares</strong> y <strong>Director</strong> hablan con la IA privada: la pieza del director es de 30 a 60 s y el avance muestra solo las etapas que ella reporta. El video armado llega a 4 min (gratis) o 1 h (Premium) con tu audio.</p>
+            <p id="hint-estudio" style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">El <strong>Director Semántico VIAM</strong> lee tu orden como un cuadro completo (sujetos, acciones, objetos, secuencia e inferencias lógicas — p. ej. un camaleón cambia de color en cada superficie). Imagen, clip, discurso, voz y MIDI parten de ese brief. <strong>Letra</strong>, <strong>Música</strong>, <strong>Partituras / Orquesta</strong>, <strong>Imagen IA (FLUX.2-klein-4B)</strong>, <strong>Avatares</strong> y <strong>Director</strong> hablan con la IA privada: la partitura usa la duración real del audio y la pieza del director es de 30 a 60 s, con el avance de las etapas que ella reporta. El video armado llega a 4 min (gratis) o 1 h (Premium) con tu audio.</p>
             <span id="status-estudio-cuota" class="badge-estudio"></span>
             <div class="cuotas-estudio" id="cuotas-estudio-detalle"></div>
             <div class="tabs-estudio">

@@ -5,7 +5,8 @@
  * pestaña, campos, función Netlify y ruta. El navegador no conoce IA_PRIVADA_CLAVE
  * ni llama a Modal: solo habla con /.netlify/functions/ y consulta por trabajo_id.
  *
- * Para sumar Imágenes (FLUX.2-klein-4B), Transcripción, Búsqueda o Chat:
+ * Imagen FLUX.2-klein-4B y Partituras salen de la clase música
+ * (IA_PRIVADA_MUSICA_URL). Transcripción, Búsqueda y Chat siguen reservadas:
  * completa la entrada (pestana: true, campos, funcion) sin copiar el polling.
  */
 export const PESTANAS_NATIVAS = [
@@ -18,13 +19,105 @@ export const PESTANAS_NATIVAS = [
   { id: 'alldiamante', etiqueta: '💎 AllDiamante', tipo: 'nativo' },
 ];
 
-const ESTILOS_CANCION = [
-  ['balada', 'Balada'],
-  ['pop latino', 'Pop latino'],
-  ['ranchera', 'Ranchera'],
-  ['cumbia', 'Cumbia'],
-  ['rap', 'Rap'],
-  ['bolero', 'Bolero'],
+export const GENEROS_CANCION = [
+  ['Pop', 'Pop'],
+  ['Electrónica/Techno', 'Electrónica/Techno'],
+  ['Kizomba', 'Kizomba'],
+  ['Balada romántica', 'Balada romántica'],
+  ['Rock', 'Rock'],
+  ['Mariachi/Regional Mexicano', 'Mariachi/Regional Mexicano'],
+  ['Salsa', 'Salsa'],
+  ['Cumbia', 'Cumbia'],
+  ['Bolero', 'Bolero'],
+  ['Jazz', 'Jazz'],
+  ['Orquestal/Sinfónica', 'Orquestal/Sinfónica'],
+  ['Urbano/Reggaetón', 'Urbano/Reggaetón'],
+  ['Bachata', 'Bachata'],
+];
+
+const VOCES_TIPO = [
+  ['femenina', 'Femenina'],
+  ['masculina', 'Masculina'],
+  ['dúo', 'Dúo'],
+  ['coro mixto', 'Coro mixto'],
+  ['instrumental', 'Instrumental'],
+];
+
+const REGISTROS_VOCALES = [
+  ['', 'Sin registro'],
+  ['soprano', 'Soprano'],
+  ['mezzosoprano', 'Mezzosoprano'],
+  ['contralto', 'Contralto'],
+  ['tenor', 'Tenor'],
+  ['barítono', 'Barítono'],
+  ['bajo', 'Bajo'],
+];
+
+const ESTILOS_VOCALES = [
+  ['', 'Sin estilo'],
+  ['melódica', 'Melódica'],
+  ['potente', 'Potente'],
+  ['íntima/suave', 'Íntima/suave'],
+  ['operística', 'Operística'],
+  ['rasgada/rock', 'Rasgada/rock'],
+  ['romántica', 'Romántica'],
+  ['urbana', 'Urbana'],
+];
+
+const INSTRUMENTOS_FINOS = [
+  ['piano de cola', 'Piano de cola'],
+  ['cuerdas orquestales', 'Cuerdas orquestales'],
+  ['metales', 'Metales'],
+  ['trompeta', 'Trompeta'],
+  ['trompetas', 'Trompetas'],
+  ['saxofón', 'Saxofón'],
+  ['guitarra acústica', 'Guitarra acústica'],
+  ['guitarra eléctrica', 'Guitarra eléctrica'],
+  ['bajo', 'Bajo'],
+  ['batería', 'Batería'],
+  ['percusión', 'Percusión'],
+  ['sintetizador', 'Sintetizador'],
+];
+
+const ENERGIAS = [
+  ['', 'Sin especificar'],
+  ['baja', 'Baja'],
+  ['media', 'Media'],
+  ['alta', 'Alta'],
+];
+
+const ANIMOS = [
+  ['', 'Sin especificar'],
+  ['romántico', 'Romántico'],
+  ['íntimo', 'Íntimo'],
+  ['festivo', 'Festivo'],
+  ['alegre', 'Alegre'],
+  ['nostálgico', 'Nostálgico'],
+  ['solemne', 'Solemne'],
+  ['enérgico', 'Enérgico'],
+];
+
+const COMPASES = [
+  ['4/4', '4/4'],
+  ['3/4', '3/4'],
+  ['6/8', '6/8'],
+  ['2/4', '2/4'],
+];
+
+const PLANTILLAS_PARTITURA = [
+  ['orquesta', 'Orquesta'],
+  ['salon', 'Salón'],
+  ['mariachi', 'Mariachi'],
+  ['jazz', 'Jazz'],
+  ['rock', 'Rock'],
+  ['camara', 'Cámara'],
+  ['banda', 'Banda'],
+];
+
+const TAMAÑOS_IMAGEN = [
+  ['512', '512'],
+  ['768', '768'],
+  ['1024', '1024'],
 ];
 
 const TONOS_LETRA = [
@@ -44,12 +137,12 @@ export const CAPACIDADES_IA = {
     ruta: 'letra',
     funcion: 'estudio-ia-musica',
     boton: 'Generar letra',
-    ayuda: 'Letra en español con verso y coro, a partir de un tema. Cuando esté lista puedes pasarla a Música. No es el discurso de la pestaña Discurso / texto.',
+    ayuda: 'Letra en español con verso y coro, a partir de un tema y uno de los 13 géneros. Cuando esté lista puedes pasarla a Música. No es el discurso de la pestaña Discurso / texto.',
     campos: [
-      { name: 'tema', tipo: 'text', label: 'Tema', required: true, placeholder: 'Ej: un anillo que vuelve a quien lo cuida', ancho: 'medio' },
-      { name: 'estilo', tipo: 'select', label: 'Estilo', value: 'balada', options: ESTILOS_CANCION, ancho: 'medio' },
+      { name: 'tema', tipo: 'text', label: 'Tema', required: true, placeholder: 'Ej: un anillo que vuelve a quien lo cuida' },
+      { name: 'genero', tipo: 'select', label: 'Género', value: 'Balada romántica', options: GENEROS_CANCION, ancho: 'medio' },
       { name: 'tono', tipo: 'select', label: 'Tono', value: 'cercano', options: TONOS_LETRA, ancho: 'medio' },
-      { name: 'duracion_s', tipo: 'number', label: 'Duración de referencia (10–120 s)', min: 10, max: 120, value: 30, ancho: 'medio' },
+      { name: 'duracion_s', tipo: 'number', label: 'Duración de referencia (10–120 s)', min: 10, max: 120, value: 30 },
     ],
     acciones: [
       { id: 'pasar-musica', etiqueta: '🎵 Usar esta letra en Música', oculto: true },
@@ -64,19 +157,65 @@ export const CAPACIDADES_IA = {
     ruta: 'musica',
     funcion: 'estudio-ia-musica',
     boton: 'Generar canción',
-    ayuda: 'Canción con letra o instrumental. Si subes una locución, al terminar se mezcla con la música (la música queda más baja). No se alarga el audio para fingir otra duración.',
+    ayuda: 'Canción con letra o instrumental. Género y voz bastan para un pedido simple; el resto está en opciones avanzadas. Si subes una locución, al terminar se mezcla con la música (la música queda más baja). No se alarga el audio para fingir otra duración.',
     campos: [
-      { name: 'tema', tipo: 'text', label: 'Tema', required: true, placeholder: 'De qué trata la canción', ancho: 'medio' },
-      { name: 'estilo', tipo: 'text', label: 'Estilo o género', value: 'pop latino', ancho: 'medio' },
-      { name: 'letra', tipo: 'textarea', label: 'Letra (opcional)', placeholder: 'Vacío: la IA escribe la letra. O tráela desde la pestaña Letra.' },
+      { name: 'tema', tipo: 'text', label: 'Tema', required: true, placeholder: 'De qué trata la canción' },
+      { name: 'genero', tipo: 'select', label: 'Género', value: 'Pop', options: GENEROS_CANCION, ancho: 'medio' },
+      { name: 'voz_tipo', tipo: 'select', label: 'Voz', value: 'femenina', options: VOCES_TIPO, ancho: 'medio' },
       { name: 'duracion_s', tipo: 'number', label: 'Duración (10–120 s)', min: 10, max: 120, value: 30, ancho: 'medio' },
       { name: 'formato', tipo: 'select', label: 'Formato', value: 'wav', options: [['wav', 'WAV'], ['mp3', 'MP3']], ancho: 'medio' },
+      { name: 'letra', tipo: 'textarea', label: 'Letra (opcional)', placeholder: 'Vacío: la IA escribe la letra. O tráela desde la pestaña Letra.' },
       { name: 'instrumental', tipo: 'checkbox', label: 'Instrumental, sin canto' },
+      { name: 'registro_vocal', tipo: 'select', label: 'Registro vocal', value: '', options: REGISTROS_VOCALES, ancho: 'medio', avanzado: true },
+      { name: 'estilo_vocal', tipo: 'select', label: 'Estilo vocal', value: '', options: ESTILOS_VOCALES, ancho: 'medio', avanzado: true },
+      { name: 'instrumentacion', tipo: 'checks', label: 'Instrumentación', options: INSTRUMENTOS_FINOS, avanzado: true },
+      { name: 'bpm', tipo: 'number', label: 'BPM (40–220, opcional)', min: 40, max: 220, ancho: 'medio', avanzado: true },
+      { name: 'tonalidad', tipo: 'text', label: 'Tonalidad', placeholder: 'La menor', ancho: 'medio', avanzado: true },
+      { name: 'energia', tipo: 'select', label: 'Energía', value: '', options: ENERGIAS, ancho: 'medio', avanzado: true },
+      { name: 'animo', tipo: 'select', label: 'Ánimo', value: '', options: ANIMOS, ancho: 'medio', avanzado: true },
       { name: 'voz_base64', tipo: 'file', accept: 'audio/*', label: 'Locución para mezclar al terminar (opcional)' },
       { name: 'volumen_musica', tipo: 'number', label: 'Volumen de la música en la mezcla (0 a 1)', min: 0, max: 1, step: 0.05, value: 0.25 },
     ],
     acciones: [
       { id: 'riel-fondo', etiqueta: '🎹 Poner en el riel de fondo', oculto: true },
+      { id: 'sacar-partituras', etiqueta: '🎼 Sacar partituras de esta canción', oculto: true },
+    ],
+  },
+  partituras: {
+    id: 'partituras',
+    tabId: 'ia-partituras',
+    pestana: true,
+    etiqueta: '🎼 Partituras / Orquesta',
+    clase: 'musica',
+    ruta: 'partituras',
+    funcion: 'estudio-ia-musica',
+    boton: 'Sacar partituras',
+    ayuda: 'Partitura general para el director y una particella por instrumento (PDF, MusicXML y MIDI). Sube un WAV o MP3 de hasta 4 MB, o trae la canción recién generada en Música: esa no se vuelve a subir. La duración que verás es la del audio, sin estirarla.',
+    campos: [
+      { name: 'audio_base64', tipo: 'file', accept: 'audio/wav,audio/mpeg,audio/mp3,.wav,.mp3', label: 'Audio WAV o MP3' },
+      { name: 'titulo', tipo: 'text', label: 'Título', placeholder: 'El anillo', ancho: 'medio' },
+      { name: 'compositor', tipo: 'text', label: 'Compositor', value: 'VIAM / Francisco Valdez', ancho: 'medio' },
+      { name: 'genero', tipo: 'text', label: 'Género', placeholder: 'Balada', ancho: 'medio' },
+      { name: 'bpm', tipo: 'number', label: 'BPM (opcional, 40–220)', min: 40, max: 220, ancho: 'medio' },
+      { name: 'tonalidad', tipo: 'text', label: 'Tonalidad', placeholder: 'La menor', ancho: 'medio' },
+      { name: 'compas', tipo: 'select', label: 'Compás', value: '4/4', options: COMPASES, ancho: 'medio' },
+      { name: 'plantilla', tipo: 'select', label: 'Plantilla', value: 'orquesta', options: PLANTILLAS_PARTITURA },
+    ],
+  },
+  imagen_flux: {
+    id: 'imagen-flux',
+    tabId: 'ia-imagen',
+    pestana: true,
+    etiqueta: '🖼️ Imagen IA (FLUX.2-klein-4B)',
+    clase: 'musica',
+    ruta: 'imagen',
+    funcion: 'estudio-ia-musica',
+    boton: 'Generar imagen',
+    ayuda: 'PNG con FLUX.2-klein-4B, servido en la URL de música. El tamaño se ajusta a múltiplos de 16, entre 256 y 1024. La clave no sale del servidor.',
+    campos: [
+      { name: 'prompt', tipo: 'textarea', label: 'Descripción', required: true, placeholder: 'un anillo sobre la mesa, luz de tarde' },
+      { name: 'width', tipo: 'select', label: 'Ancho', value: '1024', options: TAMAÑOS_IMAGEN, ancho: 'medio' },
+      { name: 'height', tipo: 'select', label: 'Alto', value: '1024', options: TAMAÑOS_IMAGEN, ancho: 'medio' },
     ],
   },
   avatar: {
@@ -133,16 +272,6 @@ export const CAPACIDADES_IA = {
     ruta: 'mezcla',
     funcion: 'estudio-ia-musica',
     nota: 'Se dispara desde Música cuando hay locución. No es una pestaña propia.',
-  },
-  imagen_flux: {
-    id: 'imagen-flux',
-    pestana: false,
-    etiqueta: '🖼️ Imágenes',
-    clase: 'estudio',
-    ruta: 'imagen',
-    funcion: null,
-    nota: 'FLUX.2-klein-4B. Actívala con pestana: true, campos y una función que use IA_PRIVADA_URL /v1/imagen.',
-    campos: [],
   },
   transcribir: {
     id: 'transcribir',
@@ -241,19 +370,88 @@ function enteroEnRango(valor, min, max) {
   return { ok: true, valor: n };
 }
 
+function listaValores(valor, max, largo) {
+  const partes = Array.isArray(valor) ? valor : String(valor || '').split(/[,|/]/);
+  const salida = [];
+  for (const parte of partes) {
+    const limpio = String(parte || '').trim().slice(0, largo);
+    if (!limpio || salida.includes(limpio)) continue;
+    salida.push(limpio);
+    if (salida.length >= max) break;
+  }
+  return salida;
+}
+
+function ajustarLadoImagen(valor) {
+  const n = Math.round(Number(valor));
+  if (!Number.isFinite(n) || n < 256 || n > 1024) return { ok: false, valor: n };
+  const ajustado = n - (n % 16);
+  if (ajustado < 256) return { ok: false, valor: ajustado };
+  return { ok: true, valor: ajustado };
+}
+
+function audioPartitura(tipo) {
+  const t = String(tipo || '').toLowerCase();
+  if (!t) return true;
+  return t.includes('wav') || t.includes('mpeg') || t.includes('mp3');
+}
+
+function cuerpoPartituras(valores) {
+  const audio = String(valores.audio_base64 || '');
+  const trabajo = String(valores.trabajo_musica || '').trim();
+  if (audio && !audioPartitura(valores.audio_base64_tipo)) {
+    return { error: 'La partitura acepta WAV o MP3.' };
+  }
+  if (!audio && !trabajo) {
+    return { error: 'Sube un WAV o MP3, o usa la canción que acabas de generar en Música.' };
+  }
+  if (!audio && !/^[A-Za-z0-9]{4,80}$/.test(trabajo)) {
+    return { error: 'La canción enlazada no se puede consultar.' };
+  }
+  const compas = String(valores.compas || '4/4');
+  if (!COMPASES.some(([id]) => id === compas)) return { error: 'El compás es 4/4, 3/4, 6/8 o 2/4.' };
+  const plantilla = String(valores.plantilla || 'orquesta');
+  if (!PLANTILLAS_PARTITURA.some(([id]) => id === plantilla)) {
+    return { error: 'Elige una plantilla de la orquesta.' };
+  }
+  const cuerpo = {
+    ruta: 'partituras',
+    compas,
+    plantilla,
+    compositor: String(valores.compositor || 'VIAM / Francisco Valdez').trim().slice(0, 120) || 'VIAM / Francisco Valdez',
+  };
+  const titulo = String(valores.titulo || '').trim().slice(0, 120);
+  if (titulo) cuerpo.titulo = titulo;
+  if (audio) cuerpo.audio_base64 = audio;
+  else cuerpo.trabajo_musica = trabajo;
+  const genero = String(valores.genero || '').trim();
+  const tonalidad = String(valores.tonalidad || '').trim();
+  if (genero) cuerpo.genero = genero.slice(0, 80);
+  if (tonalidad) cuerpo.tonalidad = tonalidad.slice(0, 40);
+  if (valores.bpm !== undefined && valores.bpm !== '' && valores.bpm !== null) {
+    const bpm = enteroEnRango(valores.bpm, 40, 220);
+    if (!bpm.ok) return { error: 'El BPM va de 40 a 220. Si lo dejas vacío, se estima del audio.' };
+    cuerpo.bpm = bpm.valor;
+  }
+  return cuerpo;
+}
+
 export function cuerpoCliente(id, valores = {}) {
   if (id === 'letra') {
     const tema = String(valores.tema || '').trim();
     if (!tema) return { error: 'Escribe el tema de la letra.' };
     const duracion = enteroEnRango(valores.duracion_s ?? 30, 10, 120);
     if (!duracion.ok) return { error: 'La letra usa una duración de referencia de 10 a 120 segundos.' };
-    return {
+    const genero = String(valores.genero || '').trim();
+    const cuerpo = {
       ruta: 'letra',
       tema,
-      estilo: String(valores.estilo || 'balada').trim() || 'balada',
+      estilo: String(valores.estilo || genero || 'balada').trim() || 'balada',
       tono: String(valores.tono || 'cercano').trim() || 'cercano',
       duracion_s: duracion.valor,
     };
+    if (genero) cuerpo.genero = genero;
+    return cuerpo;
   }
   if (id === 'musica') {
     const tema = String(valores.tema || '').trim();
@@ -262,16 +460,52 @@ export function cuerpoCliente(id, valores = {}) {
     if (!tema && !letra) return { error: 'Escribe el tema o la letra de la canción.' };
     const duracion = enteroEnRango(valores.duracion_s ?? 30, 10, 120);
     if (!duracion.ok) return { error: 'La canción acepta de 10 a 120 segundos. No se alarga ni se recorta en silencio.' };
+    const genero = String(valores.genero || '').trim();
+    const estilo = String(valores.estilo || '').trim();
+    const voz = String(valores.voz_tipo || '').trim();
     const cuerpo = {
       ruta: 'musica',
       tema: tema || letra.slice(0, 500),
-      estilo: String(valores.estilo || 'pop latino').trim() || 'pop latino',
+      estilo: estilo || genero || 'pop latino',
       duracion_s: duracion.valor,
-      instrumental,
+      instrumental: instrumental || voz === 'instrumental',
       formato: valores.formato === 'mp3' ? 'mp3' : 'wav',
     };
-    if (!instrumental && letra) cuerpo.letra = letra;
+    if (genero) cuerpo.genero = genero;
+    if (voz) cuerpo.voz_tipo = voz;
+    if (!cuerpo.instrumental && letra) cuerpo.letra = letra;
+    if (!cuerpo.instrumental) {
+      const variante = [valores.registro_vocal, valores.estilo_vocal]
+        .map((parte) => String(parte || '').trim())
+        .filter(Boolean)
+        .join(', ');
+      if (variante) cuerpo.variante_vocal = variante;
+    }
+    const instrumentos = listaValores(valores.instrumentacion, 12, 40);
+    if (instrumentos.length) cuerpo.instrumentacion = instrumentos;
+    if (valores.bpm !== undefined && valores.bpm !== '' && valores.bpm !== null) {
+      const bpm = enteroEnRango(valores.bpm, 40, 220);
+      if (!bpm.ok) return { error: 'El BPM va de 40 a 220. Si lo dejas vacío, la IA elige el pulso.' };
+      cuerpo.bpm = bpm.valor;
+    }
+    const tonalidad = String(valores.tonalidad || '').trim();
+    const energia = String(valores.energia || '').trim();
+    const animo = String(valores.animo || '').trim();
+    if (tonalidad) cuerpo.tonalidad = tonalidad.slice(0, 40);
+    if (energia) cuerpo.energia = energia.slice(0, 40);
+    if (animo) cuerpo.animo = animo.slice(0, 40);
     return cuerpo;
+  }
+  if (id === 'partituras') {
+    return cuerpoPartituras(valores);
+  }
+  if (id === 'imagen-flux') {
+    const prompt = String(valores.prompt || '').trim();
+    if (!prompt) return { error: 'Describe la imagen.' };
+    const width = ajustarLadoImagen(valores.width ?? 1024);
+    const height = ajustarLadoImagen(valores.height ?? 1024);
+    if (!width.ok || !height.ok) return { error: 'El tamaño va de 256 a 1024 px.' };
+    return { ruta: 'imagen', prompt: prompt.slice(0, 2000), width: width.valor, height: height.valor };
   }
   if (id === 'mezcla') {
     if (!valores.voz_base64 || !valores.musica_base64) {
@@ -377,6 +611,12 @@ function htmlCampo(campo, tabId) {
   if (campo.tipo === 'checkbox') {
     return `<div class="grupo-control"><label class="chk-movimiento" for="${escaparHtml(id)}"><input type="checkbox" id="${escaparHtml(id)}" data-campo="${escaparHtml(campo.name)}"> ${label}</label></div>`;
   }
+  if (campo.tipo === 'checks') {
+    const boxes = (campo.options || []).map(([valor, texto]) => (
+      `<label class="estudio-ia-check"><input type="checkbox" data-campo="${escaparHtml(campo.name)}" data-valor="${escaparHtml(valor)}"> ${escaparHtml(texto)}</label>`
+    )).join('');
+    return `<fieldset class="estudio-ia-instrumentos"><legend>${label}</legend>${boxes}</fieldset>`;
+  }
   if (campo.tipo === 'select') {
     const options = (campo.options || []).map(([valor, texto]) => {
       const selected = String(valor) === String(campo.value ?? '') ? ' selected' : '';
@@ -398,7 +638,7 @@ function htmlCampo(campo, tabId) {
   return `<div class="grupo-control"><label for="${escaparHtml(id)}">${label}</label><input type="${tipo}" id="${escaparHtml(id)}" class="input-texto-premium" data-campo="${escaparHtml(campo.name)}" placeholder="${escaparHtml(campo.placeholder || '')}"${min}${max}${step}${value}></div>`;
 }
 
-function htmlCampos(campos, tabId) {
+function htmlFila(campos, tabId) {
   let html = '';
   let i = 0;
   const lista = campos || [];
@@ -406,6 +646,33 @@ function htmlCampos(campos, tabId) {
     const campo = lista[i];
     const siguiente = lista[i + 1];
     if (campo.ancho === 'medio' && siguiente?.ancho === 'medio') {
+      html += `<div class="fila-dos">${htmlCampo(campo, tabId)}${htmlCampo(siguiente, tabId)}</div>`;
+      i += 2;
+      continue;
+    }
+    html += htmlCampo(campo, tabId);
+    i += 1;
+  }
+  return html;
+}
+
+function htmlCampos(campos, tabId) {
+  let html = '';
+  let i = 0;
+  const lista = campos || [];
+  while (i < lista.length) {
+    if (lista[i].avanzado) {
+      const grupo = [];
+      while (i < lista.length && lista[i].avanzado) {
+        grupo.push(lista[i]);
+        i += 1;
+      }
+      html += `<details class="estudio-ia-avanzado"><summary>Opciones avanzadas</summary>${htmlFila(grupo, tabId)}</details>`;
+      continue;
+    }
+    const campo = lista[i];
+    const siguiente = lista[i + 1];
+    if (campo.ancho === 'medio' && siguiente && !siguiente.avanzado && siguiente.ancho === 'medio') {
       html += `<div class="fila-dos">${htmlCampo(campo, tabId)}${htmlCampo(siguiente, tabId)}</div>`;
       i += 2;
       continue;
@@ -518,6 +785,115 @@ function blobDesdeBase64Local(b64, mime) {
   return new Blob([arr], { type: mime || 'application/octet-stream' });
 }
 
+function b64Seguro(valor) {
+  const s = String(valor || '');
+  return /^[A-Za-z0-9+/=]+$/.test(s) ? s : '';
+}
+
+function textoDuracion(valor) {
+  const n = Number(valor);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const texto = Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000);
+  return `${texto} s`;
+}
+
+function botonArchivo(etiqueta, nombre, mime, b64, url) {
+  const limpio = b64Seguro(b64);
+  const href = url || (limpio ? `data:${mime};base64,${limpio}` : '');
+  if (!href) return '';
+  const archivo = nombre || 'archivo';
+  return `<a class="btn-viam-subir estudio-ia-descarga" href="${escaparHtml(href)}" download="${escaparHtml(archivo)}">${escaparHtml(etiqueta)}</a>`;
+}
+
+function bloquePieza(titulo, pieza = {}) {
+  const botones = [
+    botonArchivo('PDF imprimible', pieza.pdf, 'application/pdf', pieza.pdf_base64, pieza.pdf_url),
+    botonArchivo('MusicXML editable', pieza.musicxml, 'application/vnd.recordare.musicxml+xml', pieza.musicxml_base64, pieza.musicxml_url),
+    botonArchivo('MIDI', pieza.mid, 'audio/midi', pieza.mid_base64, pieza.mid_url),
+  ].filter(Boolean).join('');
+  if (!botones) return '';
+  return `<section class="estudio-ia-pieza"><h3>${escaparHtml(titulo)}</h3><div class="acciones-estudio">${botones}</div></section>`;
+}
+
+function htmlImagen(data) {
+  const b64 = b64Seguro(data.imagen_base64);
+  const src = data.imagen_url || (b64 ? `data:image/png;base64,${b64}` : '');
+  if (!src) return '';
+  const modelo = data.modelo || 'FLUX.2-klein-4B';
+  const licencia = data.licencia ? ` · ${data.licencia}` : '';
+  const descarga = botonArchivo('Descargar PNG', 'estudio-flux.png', 'image/png', data.imagen_base64, data.imagen_url);
+  return `<img class="estudio-ia-foto" alt="Imagen generada con FLUX.2-klein-4B" src="${escaparHtml(src)}"><p class="estudio-ia-meta">${escaparHtml(modelo)}${escaparHtml(licencia)}</p><div class="acciones-estudio">${descarga}</div>`;
+}
+
+function htmlPartituras(data) {
+  const duracion = textoDuracion(data.duracion_s);
+  const licencias = [
+    data.modelo_separacion ? `Separación: ${data.modelo_separacion}${data.licencia_separacion ? ` (${data.licencia_separacion})` : ''}` : '',
+    data.modelo_transcripcion ? `Transcripción: ${data.modelo_transcripcion}${data.licencia_transcripcion ? ` (${data.licencia_transcripcion})` : ''}` : '',
+    data.modelo_partitura ? `Partitura: ${data.modelo_partitura}${data.licencia_partitura ? ` (${data.licencia_partitura})` : ''}` : '',
+    data.grabador ? `Grabado con ${data.grabador}${data.licencia_grabador ? ` (${data.licencia_grabador})` : ''}` : '',
+  ].filter(Boolean);
+  const zip = botonArchivo('Descargar paquete completo .zip', 'partituras.zip', 'application/zip', data.paquete_base64, data.paquete_url);
+  const general = bloquePieza('Partitura General (Director)', data.partitura_general || {});
+  const piezas = (Array.isArray(data.particellas) ? data.particellas : [])
+    .map((pieza) => bloquePieza(pieza?.instrumento || 'Instrumento', pieza))
+    .join('');
+  if (!duracion && !licencias.length && !zip && !general && !piezas) return '';
+  return [
+    duracion ? `<p class="estudio-ia-meta">Duración real del audio: ${escaparHtml(duracion)}. No se estira.</p>` : '',
+    licencias.length ? `<p class="estudio-ia-meta">${escaparHtml(licencias.join(' · '))}</p>` : '',
+    zip ? `<div class="acciones-estudio">${zip}</div>` : '',
+    general,
+    piezas,
+  ].join('');
+}
+
+function esPartitura(data) {
+  return !!(data?.paquete_base64 || data?.paquete_url || data?.partitura_general
+    || (Array.isArray(data?.particellas) && data.particellas.length));
+}
+
+export function htmlEntrega(data = {}) {
+  const imagen = (data.imagen_base64 || data.imagen_url) ? htmlImagen(data) : '';
+  const partituras = esPartitura(data) ? htmlPartituras(data) : '';
+  return `${imagen}${partituras}`;
+}
+
+export function enlacePartituras(guardado = {}) {
+  const trabajo = String(guardado.trabajo_id || '').trim();
+  if (!/^[A-Za-z0-9]{4,80}$/.test(trabajo)) return { error: 'Genera la canción primero.' };
+  return {
+    tab: 'ia-partituras',
+    trabajo_musica: trabajo,
+    titulo: String(guardado.tema || '').trim(),
+    genero: String(guardado.genero || '').trim(),
+    bpm: guardado.bpm ? String(guardado.bpm) : '',
+    tonalidad: String(guardado.tonalidad || '').trim(),
+    aviso: 'Canción enlazada. Revisa la plantilla y pulsa Sacar partituras. No hace falta volver a subir el audio.',
+  };
+}
+
+export function aplicarEnlacePartituras(doc, enlace) {
+  if (!doc || !enlace || enlace.error) return false;
+  activarPestana(enlace.tab, doc);
+  const destino = doc.getElementById?.('panel-estudio-ia-partituras');
+  if (destino) {
+    destino.dataset = destino.dataset || {};
+    destino.dataset.trabajoMusica = enlace.trabajo_musica;
+  }
+  const poner = (campo, valor) => {
+    const nodo = doc.getElementById?.(`ia-partituras-${campo}`);
+    if (nodo && valor && !String(nodo.value || '').trim()) nodo.value = valor;
+  };
+  poner('titulo', enlace.titulo);
+  poner('genero', enlace.genero);
+  poner('bpm', enlace.bpm);
+  poner('tonalidad', enlace.tonalidad);
+  const aviso = doc.getElementById?.('status-ia-partituras');
+  if (aviso) aviso.textContent = enlace.aviso;
+  return true;
+}
+
 export function pintarResultado(caja, data) {
   if (!caja) return null;
   if (caja._objeto) {
@@ -525,6 +901,12 @@ export function pintarResultado(caja, data) {
     caja._objeto = '';
   }
   caja.innerHTML = '';
+  const extra = htmlEntrega(data);
+  if (extra) {
+    const nodo = document.createElement('div');
+    nodo.innerHTML = extra;
+    caja.appendChild(nodo);
+  }
   let blob = null;
   const b64 = data?.audio_base64 || data?.video_base64;
   const url = data?.audio_url || data?.video_url;
@@ -560,7 +942,7 @@ export function pintarResultado(caja, data) {
 }
 
 export function activarPestana(id, doc = globalThis.document) {
-  if (!doc) return false;
+  if (!doc || typeof doc.querySelector !== 'function') return false;
   const barra = doc.querySelector('#seccion-estudio-viam .tabs-estudio');
   const boton = barra?.querySelector(`.tab-estudio[data-tab="${CSS.escape(id)}"]`);
   if (!boton) return false;
@@ -633,6 +1015,10 @@ async function leerValores(panel) {
       if (!file) continue;
       valores[nombre] = await archivoABase64(file);
       valores[`${nombre}_tipo`] = file.type || '';
+    } else if (input.type === 'checkbox' && input.dataset.valor) {
+      if (!input.checked) continue;
+      if (!Array.isArray(valores[nombre])) valores[nombre] = [];
+      valores[nombre].push(input.dataset.valor);
     } else if (input.type === 'checkbox') {
       valores[nombre] = input.checked;
     } else {
@@ -697,7 +1083,9 @@ async function ejecutarCapacidad(cap, valores, status, etapas) {
     : 'Enviando a la IA privada…';
   const meta = await pedirFuncion(cap.funcion, cuerpo);
   if (cap.reanudar) guardarDirector(cap, meta);
-  return consultarHastaElFinal(meta, status, etapas);
+  const data = await consultarHastaElFinal(meta, status, etapas);
+  if (meta?.trabajo_id && !data.trabajo_id) data.trabajo_id = meta.trabajo_id;
+  return data;
 }
 
 async function generarDesdePanel(cap, doc) {
@@ -710,6 +1098,9 @@ async function generarDesdePanel(cap, doc) {
   boton.disabled = true;
   try {
     const valores = await leerValores(panel);
+    if (cap.id === 'partituras' && panel.dataset.trabajoMusica && !valores.audio_base64) {
+      valores.trabajo_musica = panel.dataset.trabajoMusica;
+    }
     let data = await ejecutarCapacidad(cap, valores, status, etapas);
     let blob = pintarResultado(preview, data);
     let cierre = 'Listo.';
@@ -731,13 +1122,22 @@ async function generarDesdePanel(cap, doc) {
         cierre = 'Mezcla lista.';
       }
     }
-    resultados.set(cap.tabId, { data, blob });
+    resultados.set(cap.tabId, {
+      data,
+      blob,
+      trabajo_id: data.trabajo_id || '',
+      tema: valores.tema || valores.titulo || '',
+      genero: data.genero || valores.genero || valores.estilo || '',
+      bpm: data.bpm || valores.bpm || '',
+      tonalidad: data.tonalidad || valores.tonalidad || '',
+    });
     if (cap.id === 'letra' && data.letra) {
       panel.dataset.letra = data.letra;
       panel.dataset.tema = valores.tema || '';
       mostrarAccion(panel, 'pasar-musica', true);
     }
     mostrarAccion(panel, 'riel-fondo', !!(blob && (data.audio_base64 || data.audio_url)));
+    mostrarAccion(panel, 'sacar-partituras', cap.id === 'musica' && !!data.trabajo_id);
     mostrarAccion(panel, 'pizarra', !!(blob && (data.video_base64 || data.video_url)));
     if (cap.reanudar) olvidarDirector(cap);
     if (status) status.textContent = cierre;
@@ -862,6 +1262,15 @@ export function montarEstudio(doc = globalThis.document) {
       reanudarDirector(cap, doc);
       return;
     }
+    if (accion === 'sacar-partituras') {
+      const enlace = enlacePartituras(resultados.get(cap.tabId) || {});
+      if (enlace.error) {
+        if (status) status.textContent = enlace.error;
+        return;
+      }
+      aplicarEnlacePartituras(doc, enlace);
+      return;
+    }
     if (accion === 'pasar-musica') {
       activarPestana('ia-musica', doc);
       const letra = doc.getElementById('ia-musica-letra');
@@ -909,6 +1318,9 @@ if (typeof globalThis !== 'undefined') {
     describirEtapas,
     archivoABase64,
     cuerpoCliente,
+    htmlEntrega,
+    enlacePartituras,
+    aplicarEnlacePartituras,
     montarEstudio,
   };
 }
