@@ -45,17 +45,22 @@ const NOMBRE_CLASE = {
 };
 
 /**
+ * Arranque en frío medido: 20.3 s en voz y 23.4 s en música.
+ * Las funciones estudio-ia-* cortan a los 26 s, así que 25 s cabe y no reintenta el POST
+ * (un reintento crearía otro trabajo si el primero ya se aceptó).
+ */
+export const ARRANQUE_FRIO_MS = 25_000;
+
+/**
  * 1. URL propia de la clase, si está puesta (aunque sea inválida: no se ignora un error de configuración).
- * 2. IA_PRIVADA_URL, si la propia no está.
- * 3. El servicio Modal publicado de esa clase.
+ * 2. El servicio Modal publicado de esa clase (voz-servir, musica-servir, director-servir).
+ * IA_PRIVADA_URL es solo el Estudio (clips). No se usa aquí: el H100 no trae estas librerías.
  */
 export function urlClaseIa(clase, env = process.env) {
   const nombre = ENV_POR_CLASE[clase];
   if (!nombre || !URLS_MODAL_DEFECTO[clase]) return '';
   const especifica = String(env[nombre] ?? '').trim();
   if (especifica) return normalizarUrlIa(especifica);
-  const general = String(env.IA_PRIVADA_URL ?? '').trim();
-  if (general) return normalizarUrlIa(general);
   return URLS_MODAL_DEFECTO[clase];
 }
 
@@ -64,8 +69,6 @@ export function origenClaseIa(clase, env = process.env) {
   if (!nombre || !URLS_MODAL_DEFECTO[clase]) return 'invalida';
   const especifica = String(env[nombre] ?? '').trim();
   if (especifica) return normalizarUrlIa(especifica) ? nombre : 'invalida';
-  const general = String(env.IA_PRIVADA_URL ?? '').trim();
-  if (general) return normalizarUrlIa(general) ? 'IA_PRIVADA_URL' : 'invalida';
   return 'defecto';
 }
 
@@ -81,12 +84,9 @@ export function diagnosticoIa(env = process.env) {
     if (!clavePresente) {
       mensaje = 'Falta IA_PRIVADA_CLAVE en Netlify. Sin esa clave el servidor no llama a la IA privada. La clave no se escribe en el navegador.';
     } else if (!lista) {
-      const variableMala = String(env[variable] || '').trim() ? variable : 'IA_PRIVADA_URL';
-      mensaje = `La dirección de ${nombre} no es válida. Revisa ${variableMala} en Netlify: https, sin usuario y sin la clave en la URL.`;
+      mensaje = `La dirección de ${nombre} no es válida. Revisa ${variable} en Netlify: https, sin usuario y sin la clave en la URL.`;
     } else if (origen === 'defecto') {
       mensaje = `Aún no está ${variable} en Netlify. Se usa el servicio publicado de ${nombre}. Si no responde, puede estar despertando.`;
-    } else if (origen === 'IA_PRIVADA_URL') {
-      mensaje = `Aún no está ${variable} en Netlify. Esta herramienta usa IA_PRIVADA_URL como respaldo.`;
     }
     clases[clase] = { lista, origen, mensaje };
   }
@@ -502,7 +502,7 @@ export async function iniciarTrabajoIa(ruta, body, { fetchImpl = globalThis.fetc
         Accept: 'application/json',
       },
       body: JSON.stringify(cuerpo),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(ARRANQUE_FRIO_MS),
     });
     status = r.status;
     data = await r.json().catch(() => ({}));
