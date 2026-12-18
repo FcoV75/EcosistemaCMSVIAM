@@ -6,7 +6,8 @@
  * ni llama a Modal: solo habla con /.netlify/functions/ y consulta por trabajo_id.
  *
  * Imagen FLUX.2-klein-4B y Partituras salen de la clase música
- * (IA_PRIVADA_MUSICA_URL). Transcripción, Búsqueda y Chat siguen reservadas:
+ * (IA_PRIVADA_MUSICA_URL). Si esa variable falta, se usa musica-servir,
+ * no IA_PRIVADA_URL. Transcripción, Búsqueda y Chat siguen reservadas:
  * completa la entrada (pestana: true, campos, funcion) sin copiar el polling.
  */
 export const PESTANAS_NATIVAS = [

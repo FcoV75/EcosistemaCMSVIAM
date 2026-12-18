@@ -269,12 +269,16 @@ try {
   assert.equal(porDefecto.clases.voz.origen, 'defecto');
   assert.match(porDefecto.clases.voz.mensaje, /IA_PRIVADA_VOZ_URL/);
   assert.match(porDefecto.clases.voz.mensaje, /despertando/);
-  const respaldo = diagnosticoIa({
+  const conEstudio = diagnosticoIa({
     IA_PRIVADA_CLAVE: CLAVE,
     IA_PRIVADA_URL: 'https://estudio.example/base',
   });
-  assert.equal(respaldo.clases.director.origen, 'IA_PRIVADA_URL');
-  assert.equal(JSON.stringify(respaldo).includes('estudio.example'), false);
+  assert.equal(conEstudio.clases.director.origen, 'defecto');
+  assert.equal(conEstudio.clases.musica.origen, 'defecto');
+  assert.equal(conEstudio.clases.voz.origen, 'defecto');
+  assert.match(conEstudio.clases.director.mensaje, /IA_PRIVADA_DIRECTOR_URL/);
+  assert.equal(conEstudio.clases.director.mensaje.includes('IA_PRIVADA_URL'), false);
+  assert.equal(JSON.stringify(conEstudio).includes('estudio.example'), false);
 
   let visto = null;
   globalThis.fetch = async (url, opts = {}) => {
@@ -303,7 +307,8 @@ try {
 
   process.env.IA_PRIVADA_URL = 'https://estudio.example/base';
   await iniciarTrabajoIa('musica', { tema: 'sol', duracion_s: 30 });
-  assert.equal(visto.url, 'https://estudio.example/base/v1/musica');
+  assert.equal(visto.url, `${URLS_MODAL_DEFECTO.musica}/v1/musica`);
+  assert.equal(visto.url.includes('estudio.example'), false);
   process.env.IA_PRIVADA_MUSICA_URL = 'https://musica.example/propia';
   await iniciarTrabajoIa('letra', { tema: 'sol', duracion_s: 30 });
   assert.equal(visto.url, 'https://musica.example/propia/v1/letra');

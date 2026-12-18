@@ -9,8 +9,10 @@ delete process.env.ECOSISTEMA_SESSION_SECRET;
 delete process.env.RAILWAY_INTERNAL_SECRET;
 
 const {
+  ARRANQUE_FRIO_MS,
   URLS_MODAL_DEFECTO,
   urlClaseIa,
+  origenClaseIa,
   cuerpoPuerta,
   iniciarTrabajoIa,
   consultarTrabajoIa,
@@ -20,6 +22,12 @@ const { enforceRateLimit } = await import('../netlify/functions/lib/railway-guar
 const { default: vozHandler } = await import('../netlify/functions/estudio-ia-voz.mjs');
 
 const originalFetch = globalThis.fetch;
+const timeoutOriginal = AbortSignal.timeout.bind(AbortSignal);
+const esperasIa = [];
+AbortSignal.timeout = (ms) => {
+  esperasIa.push(ms);
+  return timeoutOriginal(ms);
+};
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
@@ -32,6 +40,20 @@ try {
   assert.equal(urlClaseIa('voz', {}), URLS_MODAL_DEFECTO.voz);
   assert.equal(urlClaseIa('voz', { IA_PRIVADA_VOZ_URL: 'https://voz.example/puerta' }), 'https://voz.example/puerta');
   assert.equal(urlClaseIa('voz', { IA_PRIVADA_VOZ_URL: 'http://inseguro.example' }), '');
+  assert.equal(ARRANQUE_FRIO_MS, 25_000);
+  assert.ok(ARRANQUE_FRIO_MS < 26_000);
+  const soloEstudio = { IA_PRIVADA_URL: 'https://estudio.example/h100' };
+  assert.equal(urlClaseIa('voz', soloEstudio), URLS_MODAL_DEFECTO.voz);
+  assert.equal(urlClaseIa('musica', soloEstudio), URLS_MODAL_DEFECTO.musica);
+  assert.equal(urlClaseIa('director', soloEstudio), URLS_MODAL_DEFECTO.director);
+  assert.equal(origenClaseIa('voz', soloEstudio), 'defecto');
+  assert.equal(origenClaseIa('musica', soloEstudio), 'defecto');
+  assert.equal(origenClaseIa('director', soloEstudio), 'defecto');
+  assert.equal(urlClaseIa('voz', {
+    IA_PRIVADA_VOZ_URL: 'http://inseguro.example',
+    IA_PRIVADA_URL: 'https://estudio.example/h100',
+  }), '');
+  assert.equal(origenClaseIa('musica', { IA_PRIVADA_MUSICA_URL: 'https://musica.example/propia' }), 'IA_PRIVADA_MUSICA_URL');
 
   const letra = cuerpoPuerta('letra', { tema: 'un anillo', estilo: 'balada', duracion_s: 30 });
   assert.equal(letra.tema, 'un anillo');
@@ -66,6 +88,7 @@ try {
   assert.equal(arranque.pendiente, true);
   assert.equal(arranque.clase, 'voz');
   assert.equal(visto.url, `${URLS_MODAL_DEFECTO.voz}/v1/voz`);
+  assert.equal(esperasIa.at(-1), ARRANQUE_FRIO_MS);
   assert.equal(visto.auth, 'Bearer CLAVE!SECRETA!NO!LOG');
   assert.equal(visto.body.texto, 'Hola, soy AllDiamante.');
   assert.equal(visto.body.formato, 'mp3');
@@ -89,6 +112,7 @@ try {
   });
   assert.equal(listo.estado, 'listo');
   assert.equal(listo.audio_base64.length, 1200);
+  assert.equal(esperasIa.at(-1), 20_000);
 
   globalThis.fetch = async () => json({ estado: 'fallo', motivo: 'modelo apagado', ok: false });
   const fallo = await consultarTrabajoIa({
@@ -133,6 +157,7 @@ try {
 
   console.log('test_estudio_ia_puerta: ok');
 } finally {
+  AbortSignal.timeout = timeoutOriginal;
   globalThis.fetch = originalFetch;
   for (const key of Object.keys(process.env)) {
     if (!(key in envSnap)) delete process.env[key];

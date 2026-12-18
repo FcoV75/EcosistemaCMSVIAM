@@ -15,6 +15,13 @@
 [functions]
   directory = "netlify/functions"
 
+# SSR de TanStack Start (función `server`). El chatbot espera a Estudio hasta 23 s
+# (frío medido 18.2 s). 26 s es el tope síncrono y deja margen para responder.
+# Si la IA falla rápido, Groq (6 s) todavía cabe; un timeout no lo encadena.
+# IA_PRIVADA_CHAT_URL es opcional: el default permanente es estudio-servir.
+[functions.server]
+  timeout = 26
+
 # force production rebuild 2026-08-13T22:10:00Z (promotora UX #13)
 
 # force production rebuild after base dir rename to contacneed (no spaces)

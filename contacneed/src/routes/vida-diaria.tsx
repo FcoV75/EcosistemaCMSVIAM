@@ -11,6 +11,7 @@ import {
 import { DEFAULT_BROWSE_FILTER, type MexicoState } from '../lib/mexico-states'
 import { useIdentity } from '../lib/identity-context'
 import { getNotificacionesFn } from '../server/notificaciones.functions'
+import { guardarHabitosHoy, leerHabitosHoy, type MarcasHabito } from '../lib/vida-hoy'
 
 export const Route = createFileRoute('/vida-diaria')({
   component: VidaDiariaPage,
@@ -32,25 +33,23 @@ const HABITOS = [
   { id: 'movimiento', label: 'Mover el cuerpo un momento' },
 ] as const
 
-function hoyKey() {
-  const d = new Date()
-  return `cn-vida-hoy-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
-}
-
 function VidaDiariaPage() {
   const { user } = useIdentity()
   const [selectedState, setSelectedState] = useState<MexicoState | ''>(DEFAULT_BROWSE_FILTER)
   const [showStripeModal, setShowStripeModal] = useState(false)
-  const [habitos, setHabitos] = useState<Record<string, boolean>>({})
+  const [habitos, setHabitos] = useState<MarcasHabito>({})
 
   useEffect(() => {
+    if (!user?.id) {
+      setHabitos({})
+      return
+    }
     try {
-      const raw = localStorage.getItem(hoyKey())
-      setHabitos(raw ? (JSON.parse(raw) as Record<string, boolean>) : {})
+      setHabitos(leerHabitosHoy(localStorage, user.id))
     } catch {
       setHabitos({})
     }
-  }, [])
+  }, [user?.id])
 
   const avisos = useQuery({
     queryKey: ['notificaciones', 'vida-diaria'],
@@ -62,10 +61,12 @@ function VidaDiariaPage() {
   const toggleHabito = (id: string) => {
     setHabitos((prev) => {
       const next = { ...prev, [id]: !prev[id] }
-      try {
-        localStorage.setItem(hoyKey(), JSON.stringify(next))
-      } catch {
-        /* el hábito sigue en esta vista */
+      if (user?.id) {
+        try {
+          guardarHabitosHoy(localStorage, user.id, next)
+        } catch {
+          /* el hábito sigue en esta vista */
+        }
       }
       return next
     })
