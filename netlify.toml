@@ -50,6 +50,12 @@
 [functions.estudio-ia-director]
   timeout = 26
 
+# IA privada en Modal. La clave solo vive en el servidor (IA_PRIVADA_CLAVE).
+# IA_PRIVADA_URL=https://fcov75--ia-privada-estudio-estudio-servir.us-east.modal.run
+# IA_PRIVADA_VOZ_URL=https://fcov75--ia-privada-estudio-voz-servir.us-east.modal.run
+# IA_PRIVADA_MUSICA_URL=https://fcov75--ia-privada-estudio-musica-servir.us-east.modal.run
+# IA_PRIVADA_DIRECTOR_URL=https://fcov75--ia-privada-estudio-director-servir.us-east.modal.run
+# Si falta la URL de una clase, esa herramienta usa IA_PRIVADA_URL y, si tampoco está, el servicio Modal de la clase.
 [functions.estudio-ia-estado]
   timeout = 60
 

@@ -5,6 +5,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
+import { normalizarUrlIa } from './estudio-ia-privada.mjs';
 
 const WORKSPACE = 'fcov75';
 const APP = 'ia-privada-estudio';
@@ -29,21 +30,69 @@ export const RUTAS_IA = {
 const MAX_B64 = 4_000_000;
 const MAX_ENTRADA = 5_500_000;
 
+const ENV_POR_CLASE = {
+  voz: 'IA_PRIVADA_VOZ_URL',
+  musica: 'IA_PRIVADA_MUSICA_URL',
+  director: 'IA_PRIVADA_DIRECTOR_URL',
+};
+
+const NOMBRE_CLASE = {
+  voz: 'voz',
+  musica: 'música',
+  director: 'director',
+};
+
+/**
+ * 1. URL propia de la clase, si está puesta (aunque sea inválida: no se ignora un error de configuración).
+ * 2. IA_PRIVADA_URL, si la propia no está.
+ * 3. El servicio Modal publicado de esa clase.
+ */
 export function urlClaseIa(clase, env = process.env) {
-  const override = {
-    voz: env.IA_PRIVADA_VOZ_URL,
-    musica: env.IA_PRIVADA_MUSICA_URL,
-    director: env.IA_PRIVADA_DIRECTOR_URL,
-  }[clase];
-  const cruda = String(override || '').trim();
-  if (!cruda) return URLS_MODAL_DEFECTO[clase] || '';
-  try {
-    const parsed = new URL(cruda);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search) return '';
-    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
-  } catch {
-    return '';
+  const nombre = ENV_POR_CLASE[clase];
+  if (!nombre || !URLS_MODAL_DEFECTO[clase]) return '';
+  const especifica = String(env[nombre] ?? '').trim();
+  if (especifica) return normalizarUrlIa(especifica);
+  const general = String(env.IA_PRIVADA_URL ?? '').trim();
+  if (general) return normalizarUrlIa(general);
+  return URLS_MODAL_DEFECTO[clase];
+}
+
+export function origenClaseIa(clase, env = process.env) {
+  const nombre = ENV_POR_CLASE[clase];
+  if (!nombre || !URLS_MODAL_DEFECTO[clase]) return 'invalida';
+  const especifica = String(env[nombre] ?? '').trim();
+  if (especifica) return normalizarUrlIa(especifica) ? nombre : 'invalida';
+  const general = String(env.IA_PRIVADA_URL ?? '').trim();
+  if (general) return normalizarUrlIa(general) ? 'IA_PRIVADA_URL' : 'invalida';
+  return 'defecto';
+}
+
+export function diagnosticoIa(env = process.env) {
+  const clavePresente = !!String(env.IA_PRIVADA_CLAVE || '').trim();
+  const clases = {};
+  for (const clase of Object.keys(ENV_POR_CLASE)) {
+    const origen = origenClaseIa(clase, env);
+    const lista = origen !== 'invalida';
+    const variable = ENV_POR_CLASE[clase];
+    const nombre = NOMBRE_CLASE[clase] || clase;
+    let mensaje = '';
+    if (!clavePresente) {
+      mensaje = 'Falta IA_PRIVADA_CLAVE en Netlify. Sin esa clave el servidor no llama a la IA privada. La clave no se escribe en el navegador.';
+    } else if (!lista) {
+      const variableMala = String(env[variable] || '').trim() ? variable : 'IA_PRIVADA_URL';
+      mensaje = `La dirección de ${nombre} no es válida. Revisa ${variableMala} en Netlify: https, sin usuario y sin la clave en la URL.`;
+    } else if (origen === 'defecto') {
+      mensaje = `Aún no está ${variable} en Netlify. Se usa el servicio publicado de ${nombre}. Si no responde, puede estar despertando.`;
+    } else if (origen === 'IA_PRIVADA_URL') {
+      mensaje = `Aún no está ${variable} en Netlify. Esta herramienta usa IA_PRIVADA_URL como respaldo.`;
+    }
+    clases[clase] = { lista, origen, mensaje };
   }
+  return {
+    clave: clavePresente,
+    clases,
+    mensaje: clavePresente ? '' : clases.voz.mensaje,
+  };
 }
 
 function clave(env = process.env) {
@@ -87,13 +136,15 @@ function limpiar(texto, env = process.env) {
 
 export function mensajeIaClaro(status, data, clase) {
   const motivo = limpiar(data?.motivo || data?.error || '');
+  const nombre = NOMBRE_CLASE[clase] || clase || 'estudio';
   if (!clave()) return 'La IA privada no tiene clave en este sitio. No se pudo llamar al estudio.';
   if (status === 401) return 'La IA privada rechazó la clave del servidor.';
-  if (status === 404 || status === 502 || status === 503 || status === 0) {
-    return `La IA privada (${clase}) no está desplegada o no responde.`;
+  if (status === 404) return `La IA privada (${nombre}) no está desplegada o no responde.`;
+  if (status === 502 || status === 503 || status === 504 || status === 0) {
+    return `La IA privada (${nombre}) se está despertando o todavía no responde. Espera un momento y vuelve a intentar.`;
   }
   if (motivo) return `La IA privada respondió: ${motivo}`;
-  return `La IA privada (${clase}) no pudo completar el trabajo.`;
+  return `La IA privada (${nombre}) no pudo completar el trabajo.`;
 }
 
 function recortarB64(valor) {
@@ -239,7 +290,10 @@ export async function iniciarTrabajoIa(ruta, body, { fetchImpl = globalThis.fetc
   if (!cuerpo) return { ok: false, status: 400, error: 'No se pudo armar el pedido.' };
   if (cuerpo.error) return { ok: false, status: 400, error: cuerpo.error };
   const base = urlClaseIa(spec.clase, env);
-  if (!base) return { ok: false, status: 500, error: 'La URL de la IA privada no es válida.' };
+  if (!base) {
+    const aviso = diagnosticoIa(env).clases[spec.clase]?.mensaje;
+    return { ok: false, status: 500, error: aviso || 'La URL de la IA privada no es válida.' };
+  }
   let status = 0;
   let data = {};
   try {
@@ -312,7 +366,25 @@ export async function consultarTrabajoIa({
     if (edad >= spec.topeMs) {
       return { ok: true, estado: 'fallo', error: mensajeIaClaro(0, {}, clase) };
     }
-    return { ok: true, estado: 'en_proceso', trabajo_id: trabajoId };
+    return {
+      ok: true,
+      estado: 'en_proceso',
+      trabajo_id: trabajoId,
+      despertando: true,
+      aviso: mensajeIaClaro(0, {}, clase),
+    };
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    if (edad >= spec.topeMs) {
+      return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase) };
+    }
+    return {
+      ok: true,
+      estado: 'en_proceso',
+      trabajo_id: trabajoId,
+      despertando: true,
+      aviso: mensajeIaClaro(status, data, clase),
+    };
   }
   if (status !== 200) {
     return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase) };

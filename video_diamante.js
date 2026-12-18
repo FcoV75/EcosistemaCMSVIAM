@@ -985,6 +985,10 @@ function pasarDiscursoAVoz() {
     }
     const area = $("#estudio-texto-voz");
     if (area) area.value = letraEstudioGenerada;
+    if (window.EstudioViam?.activarPestana?.("voz")) {
+        $("#status-voz-estudio").textContent = "Discurso cargado. Pulsa «Generar voz».";
+        return;
+    }
     document.querySelectorAll(".tab-estudio").forEach((t) => t.classList.toggle("activo", t.dataset.tab === "voz"));
     document.querySelectorAll(".panel-estudio").forEach((p) => p.classList.remove("activo"));
     $("#panel-estudio-voz")?.classList.add("activo");
@@ -2006,14 +2010,18 @@ function actualizarCamposDuracionEstudio() {
 }
 
 function configurarTabsEstudio() {
-    document.querySelectorAll(".tab-estudio").forEach((tab) => {
-        tab.addEventListener("click", () => {
-            document.querySelectorAll(".tab-estudio").forEach((t) => t.classList.remove("activo"));
-            document.querySelectorAll(".panel-estudio").forEach((p) => p.classList.remove("activo"));
-            tab.classList.add("activo");
-            const panel = $(`#panel-estudio-${tab.dataset.tab}`);
-            if (panel) panel.classList.add("activo");
-        });
+    const barra = document.querySelector("#seccion-estudio-viam .tabs-estudio");
+    if (!barra || barra.dataset.registro === "1" || barra.dataset.delegado === "1") return;
+    barra.dataset.delegado = "1";
+    barra.addEventListener("click", (ev) => {
+        const tab = ev.target.closest(".tab-estudio");
+        if (!tab || !barra.contains(tab)) return;
+        if (window.EstudioViam?.activarPestana?.(tab.dataset.tab)) return;
+        document.querySelectorAll(".tab-estudio").forEach((t) => t.classList.remove("activo"));
+        document.querySelectorAll(".panel-estudio").forEach((p) => p.classList.remove("activo"));
+        tab.classList.add("activo");
+        const panel = document.getElementById(`panel-estudio-${tab.dataset.tab}`);
+        if (panel) panel.classList.add("activo");
     });
 }
 
