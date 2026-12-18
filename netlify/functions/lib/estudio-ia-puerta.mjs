@@ -24,6 +24,8 @@ export const RUTAS_IA = {
   letra: { clase: 'musica', ruta: 'letra', accion: 'estudio_ia_letra', topeMs: 5 * 60 * 1000 },
   musica: { clase: 'musica', ruta: 'musica', accion: 'estudio_ia_musica', topeMs: 8 * 60 * 1000 },
   mezcla: { clase: 'musica', ruta: 'mezcla', accion: 'estudio_ia_mezcla', topeMs: 5 * 60 * 1000 },
+  partituras: { clase: 'musica', ruta: 'partituras', accion: 'estudio_ia_partituras', topeMs: 15 * 60 * 1000 },
+  imagen: { clase: 'musica', ruta: 'imagen', accion: 'estudio_ia_imagen', topeMs: 8 * 60 * 1000 },
   director: { clase: 'director', ruta: 'director', accion: 'estudio_ia_director', topeMs: 25 * 60 * 1000 },
 };
 
@@ -154,6 +156,52 @@ function recortarB64(valor) {
   return s;
 }
 
+function listaCorta(valor, max = 12, largo = 40) {
+  const partes = Array.isArray(valor) ? valor : String(valor || '').split(/[,|/]/);
+  const salida = [];
+  for (const parte of partes) {
+    const limpio = String(parte || '').trim().slice(0, largo);
+    if (!limpio || salida.includes(limpio)) continue;
+    salida.push(limpio);
+    if (salida.length >= max) break;
+  }
+  return salida;
+}
+
+const COMPASES_PARTITURA = new Set(['4/4', '3/4', '6/8', '2/4']);
+const PLANTILLAS_PARTITURA = new Set(['orquesta', 'salon', 'mariachi', 'jazz', 'rock', 'camara', 'banda']);
+
+function cuerpoPartituras(body) {
+  const audio = recortarB64(body.audio_base64);
+  const trabajo = String(body.trabajo_musica || '').trim();
+  if (body.audio_base64 && !audio) return { error: 'El audio es demasiado grande. Usa un MP3 o la canción recién generada.' };
+  if (!audio && !trabajo) return { error: 'Sube un WAV o MP3, o indica la canción recién generada.' };
+  if (!audio && !trabajoIaValido(trabajo)) return { error: 'La canción enlazada no se puede consultar.' };
+  const compas = String(body.compas || '4/4');
+  if (!COMPASES_PARTITURA.has(compas)) return { error: 'El compás es 4/4, 3/4, 6/8 o 2/4.' };
+  const plantilla = String(body.plantilla || 'orquesta');
+  if (!PLANTILLAS_PARTITURA.has(plantilla)) return { error: 'Elige una plantilla de la orquesta.' };
+  const out = {
+    compas,
+    plantilla,
+    compositor: String(body.compositor || 'VIAM / Francisco Valdez').trim().slice(0, 120) || 'VIAM / Francisco Valdez',
+  };
+  const titulo = String(body.titulo || '').trim().slice(0, 120);
+  if (titulo) out.titulo = titulo;
+  if (audio) out.audio_base64 = audio;
+  else out.trabajo_musica = trabajo;
+  const genero = String(body.genero || '').trim().slice(0, 80);
+  const tonalidad = String(body.tonalidad || '').trim().slice(0, 40);
+  if (genero) out.genero = genero;
+  if (tonalidad) out.tonalidad = tonalidad;
+  if (body.bpm !== undefined && body.bpm !== '' && body.bpm !== null) {
+    const bpm = Math.round(Number(body.bpm));
+    if (!Number.isFinite(bpm) || bpm < 40 || bpm > 220) return { error: 'El BPM va de 40 a 220.' };
+    out.bpm = bpm;
+  }
+  return out;
+}
+
 export function cuerpoPuerta(ruta, body = {}) {
   const spec = RUTAS_IA[ruta];
   if (!spec) return null;
@@ -188,13 +236,16 @@ export function cuerpoPuerta(ruta, body = {}) {
   if (ruta === 'letra') {
     const tema = String(body.tema || '').trim().slice(0, 500);
     if (!tema) return { error: 'Escribe el tema de la letra.' };
-    return {
+    const genero = String(body.genero || '').trim().slice(0, 80);
+    const out = {
       tema,
-      estilo: String(body.estilo || 'balada').slice(0, 80),
+      estilo: String(body.estilo || genero || 'balada').slice(0, 80),
       idioma: 'es',
       duracion_s: Math.max(10, Math.min(120, Math.round(Number(body.duracion_s) || 30))),
       tono: String(body.tono || 'cercano').slice(0, 40),
     };
+    if (genero) out.genero = genero;
+    return out;
   }
   if (ruta === 'musica') {
     const tema = String(body.tema || body.letra || '').trim().slice(0, 4000);
@@ -206,9 +257,47 @@ export function cuerpoPuerta(ruta, body = {}) {
       instrumental: body.instrumental === true,
       formato: body.formato === 'mp3' ? 'mp3' : 'wav',
     };
-    if (body.letra) out.letra = String(body.letra).slice(0, 4000);
+    if (body.letra && !out.instrumental) out.letra = String(body.letra).slice(0, 4000);
     if (body.genero) out.genero = String(body.genero).slice(0, 80);
+    const voz = String(body.voz_tipo || '').trim().slice(0, 40);
+    if (voz) out.voz_tipo = voz;
+    if (voz === 'instrumental') {
+      out.instrumental = true;
+      delete out.letra;
+    }
+    const variante = String(body.variante_vocal || '').trim().slice(0, 80);
+    if (variante && !out.instrumental) out.variante_vocal = variante;
+    const instrumentos = listaCorta(body.instrumentacion);
+    if (instrumentos.length) out.instrumentacion = instrumentos;
+    if (body.bpm !== undefined && body.bpm !== '' && body.bpm !== null) {
+      const bpm = Math.round(Number(body.bpm));
+      if (!Number.isFinite(bpm) || bpm < 40 || bpm > 220) return { error: 'El BPM va de 40 a 220.' };
+      out.bpm = bpm;
+    }
+    const tonalidad = String(body.tonalidad || '').trim().slice(0, 40);
+    const energia = String(body.energia || '').trim().slice(0, 40);
+    const animo = String(body.animo || '').trim().slice(0, 40);
+    if (tonalidad) out.tonalidad = tonalidad;
+    if (energia) out.energia = energia;
+    if (animo) out.animo = animo;
     return out;
+  }
+  if (ruta === 'partituras') {
+    return cuerpoPartituras(body);
+  }
+  if (ruta === 'imagen') {
+    const prompt = String(body.prompt || '').trim().slice(0, 2000);
+    if (!prompt) return { error: 'Describe la imagen.' };
+    const width = Math.round(Number(body.width) || 1024);
+    const height = Math.round(Number(body.height) || 1024);
+    if (width < 256 || width > 1024 || height < 256 || height > 1024) {
+      return { error: 'El tamaño va de 256 a 1024 px.' };
+    }
+    const lado = (n) => {
+      const ajustado = n - (n % 16);
+      return Math.max(256, Math.min(1024, ajustado));
+    };
+    return { prompt, width: lado(width), height: lado(height) };
   }
   if (ruta === 'mezcla') {
     const voz = recortarB64(body.voz_base64);
@@ -251,23 +340,34 @@ export function cuerpoPuerta(ruta, body = {}) {
   return null;
 }
 
-async function guardarGrande(id, b64, mime) {
+function slotMedio(parte) {
+  return String(parte || '').replace(/[^a-z0-9]/gi, '').slice(0, 24);
+}
+
+async function guardarGrande(id, b64, mime, parte = '') {
   const store = getStore('estudio-ia-privada');
   const exp = Date.now() + 60 * 60 * 1000;
-  await store.set(`medio:${id}`, Buffer.from(b64, 'base64'), { metadata: { mime, exp } });
-  const firma = mac(`medio|${id}|${exp}`);
-  return `/.netlify/functions/estudio-ia-estado?descarga=${encodeURIComponent(id)}&exp=${exp}&firma=${encodeURIComponent(firma)}`;
+  const slot = slotMedio(parte);
+  const claveStore = slot ? `medio:${id}:${slot}` : `medio:${id}`;
+  await store.set(claveStore, Buffer.from(b64, 'base64'), { metadata: { mime, exp } });
+  const firma = mac(slot ? `medio|${id}|${slot}|${exp}` : `medio|${id}|${exp}`);
+  const extra = slot ? `&parte=${encodeURIComponent(slot)}` : '';
+  return `/.netlify/functions/estudio-ia-estado?descarga=${encodeURIComponent(id)}&exp=${exp}&firma=${encodeURIComponent(firma)}${extra}`;
 }
 
-export function firmaMedioValida(id, exp, firma, env = process.env, ahora = Date.now()) {
+export function firmaMedioValida(id, exp, firma, env = process.env, ahora = Date.now(), parte = '') {
   const vence = Number(exp);
+  const slot = slotMedio(parte);
   if (!trabajoIaValido(id) || !Number.isSafeInteger(vence) || vence < ahora) return false;
-  return igual(mac(`medio|${id}|${vence}`, env), firma);
+  const mensaje = slot ? `medio|${id}|${slot}|${vence}` : `medio|${id}|${vence}`;
+  return igual(mac(mensaje, env), firma);
 }
 
-export async function leerMedioIa(id, ahora = Date.now()) {
+export async function leerMedioIa(id, ahora = Date.now(), parte = '') {
   const store = getStore('estudio-ia-privada');
-  const got = await store.getWithMetadata(`medio:${id}`, { type: 'arrayBuffer' });
+  const slot = slotMedio(parte);
+  const claveStore = slot ? `medio:${id}:${slot}` : `medio:${id}`;
+  const got = await store.getWithMetadata(claveStore, { type: 'arrayBuffer' });
   if (!got?.data) return null;
   const exp = Number(got.metadata?.exp || 0);
   if (exp && ahora > exp) return null;
@@ -276,10 +376,107 @@ export async function leerMedioIa(id, ahora = Date.now()) {
 
 function sinMediosGrandes(data) {
   const out = { ...data };
-  for (const campo of ['audio_base64', 'video_base64', 'voz_base64', 'musica_base64', 'imagen_base64']) {
+  for (const campo of ['audio_base64', 'video_base64', 'voz_base64', 'musica_base64', 'imagen_base64', 'paquete_base64']) {
     if (out[campo] && String(out[campo]).length > 200) out[campo] = undefined;
   }
   return out;
+}
+
+const TOPE_RESPUESTA = 3_500_000;
+
+async function ponerBinario(id, parte, raw, mime, bolsa) {
+  const texto = String(raw || '');
+  if (!texto) return {};
+  if (texto.length <= MAX_B64 && bolsa.restante >= texto.length) {
+    bolsa.restante -= texto.length;
+    return { base64: texto };
+  }
+  try {
+    const url = await guardarGrande(id, texto, mime, parte);
+    return { url };
+  } catch (err) {
+    console.warn('[ia-puerta] almacen', err?.name || 'error');
+    return { fallo: true };
+  }
+}
+
+async function piezaCliente(pieza, trabajoId, prefijo, bolsa, faltas) {
+  const fuente = pieza && typeof pieza === 'object' ? pieza : {};
+  const out = {
+    instrumento: String(fuente.instrumento || '').slice(0, 80),
+    pdf: String(fuente.pdf || '').slice(0, 160),
+    musicxml: String(fuente.musicxml || '').slice(0, 160),
+    mid: String(fuente.mid || '').slice(0, 160),
+  };
+  const formatos = [
+    ['pdf_base64', 'pdf_url', 'application/pdf', 'pdf'],
+    ['musicxml_base64', 'musicxml_url', 'application/vnd.recordare.musicxml+xml', 'xml'],
+    ['mid_base64', 'mid_url', 'audio/midi', 'mid'],
+  ];
+  for (const [campoB64, campoUrl, mime, slot] of formatos) {
+    const puesto = await ponerBinario(trabajoId, `${prefijo}${slot}`, fuente[campoB64], mime, bolsa);
+    if (puesto.base64) out[campoB64] = puesto.base64;
+    if (puesto.url) out[campoUrl] = puesto.url;
+    if (puesto.fallo) faltas.push(`${prefijo}-${slot}`);
+  }
+  return out;
+}
+
+async function adjuntarPartituras(entrega, data, trabajoId) {
+  const bolsa = { restante: TOPE_RESPUESTA };
+  const faltas = [];
+  const zip = await ponerBinario(trabajoId, 'zip', data.paquete_base64, 'application/zip', bolsa);
+  if (zip.base64) entrega.paquete_base64 = zip.base64;
+  if (zip.url) entrega.paquete_url = zip.url;
+  if (zip.fallo) faltas.push('paquete');
+  entrega.mime = data.mime || 'application/zip';
+  if (data.partitura_general && typeof data.partitura_general === 'object') {
+    entrega.partitura_general = await piezaCliente(data.partitura_general, trabajoId, 'general', bolsa, faltas);
+  }
+  const lista = Array.isArray(data.particellas) ? data.particellas.slice(0, 24) : [];
+  entrega.particellas = [];
+  for (let i = 0; i < lista.length; i += 1) {
+    entrega.particellas.push(await piezaCliente(lista[i], trabajoId, `p${i}`, bolsa, faltas));
+  }
+  const copiar = [
+    'titulo', 'compositor', 'genero', 'bpm', 'tonalidad', 'compas', 'plantilla', 'duracion_s',
+    'modelo_separacion', 'licencia_separacion', 'modelo_transcripcion', 'licencia_transcripcion',
+    'modelo_partitura', 'licencia_partitura', 'grabador', 'licencia_grabador',
+  ];
+  for (const campo of copiar) {
+    if (data[campo] !== undefined && data[campo] !== null && data[campo] !== '') entrega[campo] = data[campo];
+  }
+  if (Array.isArray(data.instrumentos)) {
+    entrega.instrumentos = data.instrumentos.slice(0, 24).map((nombre) => String(nombre).slice(0, 80));
+  }
+  const hayAlgo = !!(entrega.paquete_base64 || entrega.paquete_url
+    || entrega.particellas.some((pieza) => pieza.pdf_base64 || pieza.pdf_url || pieza.mid_base64 || pieza.mid_url));
+  if (!hayAlgo && faltas.length) {
+    return { ok: true, estado: 'fallo', error: 'El resultado es demasiado grande y no se pudo guardar.' };
+  }
+  if (faltas.length) entrega.aviso = 'Algún archivo era demasiado grande y no se pudo guardar. El resto está listo.';
+  return entrega;
+}
+
+async function adjuntarImagen(entrega, data, trabajoId) {
+  const raw = String(data.imagen_base64 || '');
+  entrega.mime = 'image/png';
+  if (data.modelo) entrega.modelo = String(data.modelo).slice(0, 80);
+  if (data.licencia) entrega.licencia = String(data.licencia).slice(0, 40);
+  if (data.width) entrega.width = data.width;
+  if (data.height) entrega.height = data.height;
+  if (!raw) return entrega;
+  if (raw.length <= MAX_B64) {
+    entrega.imagen_base64 = raw;
+    return entrega;
+  }
+  try {
+    entrega.imagen_url = await guardarGrande(trabajoId, raw, 'image/png', 'imagen');
+    return entrega;
+  } catch (err) {
+    console.warn('[ia-puerta] almacen', err?.name || 'error');
+    return { ok: true, estado: 'fallo', error: 'El resultado es demasiado grande y no se pudo guardar.' };
+  }
 }
 
 export async function iniciarTrabajoIa(ruta, body, { fetchImpl = globalThis.fetch, env = process.env, ahoraMs = Date.now() } = {}) {
@@ -406,6 +603,12 @@ export async function consultarTrabajoIa({
   const entrega = sinMediosGrandes(data);
   entrega.estado = 'listo';
   entrega.ok = true;
+  entrega.trabajo_id = trabajoId;
+  delete entrega.paquete_base64;
+  delete entrega.partitura_general;
+  delete entrega.particellas;
+  delete entrega.imagen_base64;
+  delete entrega.archivo;
   for (const campo of ['audio_base64', 'video_base64']) {
     const raw = String(data[campo] || '');
     if (!raw) continue;
@@ -428,5 +631,7 @@ export async function consultarTrabajoIa({
   if (Array.isArray(data.segmentos)) entrega.segmentos = data.segmentos.slice(0, 400);
   if (data.duracion_s) entrega.duracion_s = data.duracion_s;
   if (Array.isArray(data.etapas)) entrega.etapas = data.etapas;
+  if (ruta === 'imagen') return adjuntarImagen(entrega, data, trabajoId);
+  if (ruta === 'partituras') return adjuntarPartituras(entrega, data, trabajoId);
   return entrega;
 }

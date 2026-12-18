@@ -10,11 +10,12 @@ async function descargar(url) {
   const id = url.searchParams.get('descarga') || '';
   const exp = url.searchParams.get('exp') || '';
   const firma = url.searchParams.get('firma') || '';
-  if (!firmaMedioValida(id, exp, firma)) {
+  const parte = url.searchParams.get('parte') || '';
+  if (!firmaMedioValida(id, exp, firma, undefined, Date.now(), parte)) {
     return jsonResponse({ error: 'El enlace ya no es válido.' }, 404);
   }
   try {
-    const medio = await leerMedioIa(id);
+    const medio = await leerMedioIa(id, Date.now(), parte);
     if (!medio?.buffer) return jsonResponse({ error: 'El archivo ya no está.' }, 404);
     return new Response(medio.buffer, {
       status: 200,
