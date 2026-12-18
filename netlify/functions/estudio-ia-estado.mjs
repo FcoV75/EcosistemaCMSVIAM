@@ -1,6 +1,7 @@
 import { guardRailwayRequest, jsonResponse } from './lib/railway-guard.mjs';
 import {
   consultarTrabajoIa,
+  diagnosticoIa,
   firmaMedioValida,
   leerMedioIa,
 } from './lib/estudio-ia-puerta.mjs';
@@ -34,6 +35,11 @@ export default async (req) => {
   if (preflight.preflight) return preflight.preflight;
   const url = new URL(req.url);
   if (req.method === 'GET' && url.searchParams.has('descarga')) return descargar(url);
+  if (req.method === 'GET' && url.searchParams.get('diagnostico') === '1') {
+    const auth = await guardRailwayRequest(req, { product: 'video_diamante_premium' });
+    if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status);
+    return jsonResponse(diagnosticoIa());
+  }
   if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
   const auth = await guardRailwayRequest(req, { product: 'video_diamante_premium' });
   if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status);

@@ -35,14 +35,11 @@ function pintarHerramienta() {
 function pintarEtapas(etapas) {
     const caja = document.getElementById("alldiamante-etapas");
     if (!caja) return;
-    const lista = Array.isArray(etapas) ? etapas : [];
-    if (!lista.length) {
-        caja.textContent = "";
+    if (globalThis.EstudioViam?.pintarEtapas) {
+        globalThis.EstudioViam.pintarEtapas(caja, { etapas });
         return;
     }
-    const listas = lista.filter((e) => e.estado === "listo").length;
-    const pct = Math.round((listas / lista.length) * 100);
-    caja.innerHTML = `<div style="background:#333;border-radius:6px;overflow:hidden;height:10px;"><div style="width:${pct}%;height:10px;background:#D4AF37;"></div></div><p style="font-size:0.8rem;color:#E8DDB5;">${lista.map((e) => `${e.id}: ${e.estado}`).join(" · ")}</p>`;
+    caja.textContent = "";
 }
 
 async function pedirIa(funcion, body) {
@@ -63,27 +60,22 @@ async function pedirIa(funcion, body) {
 }
 
 async function sondearIa(meta, status, signal) {
-    const inicio = Number(meta.iniciado_en) || Date.now();
-    const tope = Number(meta.tope_ms) || 300000;
-    while (Date.now() - inicio < tope) {
-        if (signal?.aborted) throw new Error("Generación cancelada.");
-        await new Promise((r) => setTimeout(r, 4000));
-        if (status) {
-            const seg = Math.round((Date.now() - inicio) / 1000);
-            status.textContent = `AllDiamante trabajando… (${seg} s)`;
-        }
-        const data = await pedirIa("estudio-ia-estado", {
-            clase: meta.clase,
-            ruta: meta.ruta,
-            trabajo_id: meta.trabajo_id,
-            iniciado_en: meta.iniciado_en,
-            sello: meta.sello,
-        });
-        if (data.etapas) pintarEtapas(data.etapas);
-        if (data.estado === "listo") return data;
-        if (data.estado === "fallo") throw new Error(data.error || "La IA privada no completó el trabajo.");
-    }
-    throw new Error("La IA privada tardó demasiado.");
+    const api = globalThis.EstudioViam;
+    if (!api?.sondearTrabajo) throw new Error("No se cargó el registro del Estudio. Recarga la página.");
+    return api.sondearTrabajo(meta, {
+        signal,
+        pedir: (body) => pedirIa("estudio-ia-estado", body),
+        alProgreso(data, seg) {
+            if (status) {
+                status.textContent = data?.despertando
+                    ? `AllDiamante se está despertando… (${seg} s)`
+                    : `AllDiamante trabajando… (${seg} s)`;
+            }
+            if (data?.etapas || data?.etapa || data?.despertando) {
+                api.pintarEtapas(document.getElementById("alldiamante-etapas"), data);
+            }
+        },
+    });
 }
 
 function mostrarResultado(data) {
