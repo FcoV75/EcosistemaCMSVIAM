@@ -1,9 +1,21 @@
 import { consumirRitmo, reiniciarRitmoBusqueda } from './busqueda-perfiles'
 import { limpiarMarkdownVisible } from './texto-limpio'
 
-export const IA_PRIVADA_MUSICA_DEFAULT =
-  'https://fcov75--ia-privada-estudio-musica-servir.us-east.modal.run'
-export const IA_PRIVADA_TIMEOUT_MS = 11_000
+/** H100 de Estudio. Se queda caliente 300 s y no comparte VRAM con música. */
+export const IA_PRIVADA_CHAT_DEFAULT =
+  'https://fcov75--ia-privada-estudio-estudio-servir.us-east.modal.run'
+/**
+ * Tope de la función SSR `server` en contacneed/netlify.toml.
+ * Netlify corta esa función a los 26 s.
+ */
+export const TOPE_SSR_CONTACNEED_MS = 26_000
+/**
+ * Frío medido de estudio-servir /v1/chat: 18.2 s.
+ * 23 s entra en los 26 s de la función y deja margen para responder.
+ * Un timeout no encadena Groq (6 s): no alcanzaría antes del corte.
+ * Un 503, un DNS o una conexión caída sí lo intentan, porque fallan enseguida.
+ */
+export const IA_PRIVADA_TIMEOUT_MS = 23_000
 export const RESPALDO_TIMEOUT_MS = 6_000
 export const RESPALDO_MODELO = 'openai/gpt-oss-20b'
 export const MAX_PREGUNTA_CHARS = 600
@@ -32,11 +44,25 @@ Nexus Presencia abre fuera de ContacNeed: https://centromultidisciplinarioags.co
 Copiloto Vida externo, cuenta aparte: https://copiloto-vida.apps.grok.bot
 No existe una sección llamada «Apps». No la menciones ni la inventes.`
 
+/** IA_PRIVADA_CHAT_URL si está puesta; si no, el default permanente de Estudio. */
+export function baseChatIaPrivada(env: Record<string, string | undefined> = process.env) {
+  const propia = String(env.IA_PRIVADA_CHAT_URL ?? '').trim()
+  return propia || IA_PRIVADA_CHAT_DEFAULT
+}
+
 export function endpointChatIaPrivada(baseUrl?: string | null) {
-  const base = String(baseUrl || IA_PRIVADA_MUSICA_DEFAULT)
+  const base = String(baseUrl || IA_PRIVADA_CHAT_DEFAULT)
     .trim()
     .replace(/\/$/, '')
   return `${base}/v1/chat`
+}
+
+/** Timeout de la espera propia. El resto (503, DNS, conexión) es un error y sí usa Groq. */
+export function motivoFalloRed(err: unknown): 'timeout' | 'error' {
+  const name =
+    err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name || '') : ''
+  if (name === 'TimeoutError' || name === 'AbortError') return 'timeout'
+  return 'error'
 }
 
 export function cuerpoChatIaPrivada(system: string, content: string) {
@@ -60,10 +86,10 @@ export async function preguntarIaPrivada(opts: {
 }): Promise<{ respuesta: string | null; motivo: MotivoIa }> {
   const clave = String(opts.clave ?? process.env.IA_PRIVADA_CLAVE ?? '').trim()
   if (!clave) return { respuesta: null, motivo: 'sin_clave' }
-  const base = String(opts.baseUrl ?? process.env.IA_PRIVADA_MUSICA_URL ?? '').trim()
+  const base = opts.baseUrl != null ? String(opts.baseUrl) : baseChatIaPrivada()
   const fetchImpl = opts.fetchImpl ?? fetch
   try {
-    const response = await fetchImpl(endpointChatIaPrivada(base || IA_PRIVADA_MUSICA_DEFAULT), {
+    const response = await fetchImpl(endpointChatIaPrivada(base), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -78,11 +104,7 @@ export async function preguntarIaPrivada(opts: {
     if (!text || !String(text).trim()) return { respuesta: null, motivo: 'error' }
     return { respuesta: limpiarMarkdownVisible(String(text)), motivo: 'ok' }
   } catch (err) {
-    const name = err instanceof Error ? err.name : ''
-    if (name === 'TimeoutError' || name === 'AbortError') {
-      return { respuesta: null, motivo: 'timeout' }
-    }
-    return { respuesta: null, motivo: 'timeout' }
+    return { respuesta: null, motivo: motivoFalloRed(err) }
   }
 }
 

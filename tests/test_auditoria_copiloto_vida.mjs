@@ -16,11 +16,15 @@ import {
   tokensEncuentro,
 } from '../contacneed/src/lib/busqueda-perfiles.ts'
 import {
-  IA_PRIVADA_MUSICA_DEFAULT,
+  IA_PRIVADA_CHAT_DEFAULT,
   IA_PRIVADA_TIMEOUT_MS,
   MAPA_RUTAS_CONTACNEED,
+  RESPALDO_TIMEOUT_MS,
+  TOPE_SSR_CONTACNEED_MS,
+  baseChatIaPrivada,
   cuerpoChatIaPrivada,
   endpointChatIaPrivada,
+  motivoFalloRed,
   preguntarIaPrivada,
   reiniciarRitmoSoporte,
   responderSoporteIa,
@@ -171,16 +175,34 @@ assert.equal(organo.includes('.limit(400)'), false)
 assert.match(organo, /clausulaEncuentro/)
 reiniciarRitmoBusqueda()
 
-// IA Privada primero, un respaldo, FAQ si hay timeout. Sin Markdown crudo.
-assert.equal(endpointChatIaPrivada(''), `${IA_PRIVADA_MUSICA_DEFAULT}/v1/chat`)
+// IA Privada (Estudio) primero, un respaldo si el fallo es rápido, FAQ si hay timeout.
+assert.equal(IA_PRIVADA_CHAT_DEFAULT, 'https://fcov75--ia-privada-estudio-estudio-servir.us-east.modal.run')
+assert.equal(endpointChatIaPrivada(''), `${IA_PRIVADA_CHAT_DEFAULT}/v1/chat`)
 assert.equal(endpointChatIaPrivada('https://ia.example/'), 'https://ia.example/v1/chat')
+assert.equal(baseChatIaPrivada({}), IA_PRIVADA_CHAT_DEFAULT)
+assert.equal(
+  baseChatIaPrivada({ IA_PRIVADA_CHAT_URL: 'https://override.example/estudio' }),
+  'https://override.example/estudio',
+)
+assert.equal(
+  baseChatIaPrivada({ IA_PRIVADA_MUSICA_URL: 'https://musica.example/no-usar' }),
+  IA_PRIVADA_CHAT_DEFAULT,
+)
 assert.deepEqual(cuerpoChatIaPrivada('sistema', 'hola'), {
   system: 'sistema',
   messages: [{ role: 'user', content: 'hola' }],
   max_tokens: 450,
   temperature: 0.3,
 })
-assert.ok(IA_PRIVADA_TIMEOUT_MS >= 10_000 && IA_PRIVADA_TIMEOUT_MS <= 12_000)
+assert.ok(IA_PRIVADA_TIMEOUT_MS >= 22_000 && IA_PRIVADA_TIMEOUT_MS <= 24_000)
+assert.equal(TOPE_SSR_CONTACNEED_MS, 26_000)
+assert.ok(IA_PRIVADA_TIMEOUT_MS + 1_500 < TOPE_SSR_CONTACNEED_MS)
+assert.ok(IA_PRIVADA_TIMEOUT_MS + RESPALDO_TIMEOUT_MS > TOPE_SSR_CONTACNEED_MS)
+assert.match(read(`${cn}/netlify.toml`), /\[functions\.server\][\s\S]*?timeout\s*=\s*26/)
+assert.equal(motivoFalloRed(Object.assign(new Error('corte'), { name: 'TimeoutError' })), 'timeout')
+assert.equal(motivoFalloRed(Object.assign(new Error('corte'), { name: 'AbortError' })), 'timeout')
+assert.equal(motivoFalloRed(new TypeError('fetch failed')), 'error')
+assert.equal(motivoFalloRed(Object.assign(new Error('dns'), { code: 'ENOTFOUND' })), 'error')
 assert.match(MAPA_RUTAS_CONTACNEED, /\/vida-diaria/)
 assert.match(MAPA_RUTAS_CONTACNEED, /No existe una sección llamada «Apps»/)
 assert.equal(limpiarMarkdownVisible('Hola **Vida Diaria**'), 'Hola Vida Diaria')
@@ -254,6 +276,104 @@ const larga = await responderSoporteIa({
   },
 })
 assert.match(larga.answer, /muy larga/i)
+
+reiniciarRitmoSoporte()
+let groqPorError = 0
+const porError = await responderSoporteIa({
+  question: 'falló la conexión del chat',
+  system: 'sys',
+  ritmoKey: 'test-error-red',
+  faq: () => 'faq de red',
+  preguntarIa: async () => ({ respuesta: null, motivo: 'error' }),
+  preguntarRespaldo: async () => {
+    groqPorError += 1
+    return 'Respuesta del respaldo'
+  },
+})
+assert.equal(groqPorError, 1)
+assert.equal(porError.answer, 'Respuesta del respaldo')
+
+const chatPrevio = process.env.IA_PRIVADA_CHAT_URL
+const musicaPrevia = process.env.IA_PRIVADA_MUSICA_URL
+try {
+  delete process.env.IA_PRIVADA_CHAT_URL
+  process.env.IA_PRIVADA_MUSICA_URL = 'https://musica.example/no-usar'
+  let urlVisto = ''
+  const porDefecto = await preguntarIaPrivada({
+    system: 's',
+    content: 'c',
+    clave: 'clave-de-prueba',
+    fetchImpl: async (url) => {
+      urlVisto = String(url)
+      return { ok: true, json: async () => ({ respuesta: 'desde estudio' }) }
+    },
+  })
+  assert.equal(porDefecto.motivo, 'ok')
+  assert.equal(urlVisto, `${IA_PRIVADA_CHAT_DEFAULT}/v1/chat`)
+  assert.equal(urlVisto.includes('musica'), false)
+
+  process.env.IA_PRIVADA_CHAT_URL = 'https://override.example/estudio/'
+  const porOverride = await preguntarIaPrivada({
+    system: 's',
+    content: 'c',
+    clave: 'clave-de-prueba',
+    fetchImpl: async (url) => {
+      urlVisto = String(url)
+      return { ok: false, status: 503, json: async () => ({}) }
+    },
+  })
+  assert.equal(porOverride.motivo, 'error')
+  assert.equal(urlVisto, 'https://override.example/estudio/v1/chat')
+
+  const porTimeoutReal = await preguntarIaPrivada({
+    system: 's',
+    content: 'c',
+    clave: 'clave-de-prueba',
+    baseUrl: 'https://ia.example',
+    fetchImpl: async () => {
+      throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })
+    },
+  })
+  assert.equal(porTimeoutReal.motivo, 'timeout')
+
+  const porDns = await preguntarIaPrivada({
+    system: 's',
+    content: 'c',
+    clave: 'clave-de-prueba',
+    baseUrl: 'https://ia.example',
+    fetchImpl: async () => {
+      throw new TypeError('fetch failed')
+    },
+  })
+  assert.equal(porDns.motivo, 'error')
+} finally {
+  if (chatPrevio === undefined) delete process.env.IA_PRIVADA_CHAT_URL
+  else process.env.IA_PRIVADA_CHAT_URL = chatPrevio
+  if (musicaPrevia === undefined) delete process.env.IA_PRIVADA_MUSICA_URL
+  else process.env.IA_PRIVADA_MUSICA_URL = musicaPrevia
+}
+
+const timeoutOriginal = AbortSignal.timeout.bind(AbortSignal)
+let esperaChat = 0
+AbortSignal.timeout = (ms) => {
+  esperaChat = ms
+  return timeoutOriginal(60_000)
+}
+try {
+  await preguntarIaPrivada({
+    system: 's',
+    content: 'c',
+    clave: 'clave-de-prueba',
+    baseUrl: 'https://ia.example',
+    fetchImpl: async (_url, init) => {
+      assert.ok(init.signal)
+      return { ok: true, json: async () => ({ respuesta: 'ok' }) }
+    },
+  })
+  assert.equal(esperaChat, IA_PRIVADA_TIMEOUT_MS)
+} finally {
+  AbortSignal.timeout = timeoutOriginal
+}
 
 const soporte = read(`${cn}/src/server/support.functions.ts`)
 assert.match(soporte, /responderSoporteIa/)
