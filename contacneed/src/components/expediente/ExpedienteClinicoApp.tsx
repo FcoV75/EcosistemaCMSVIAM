@@ -49,6 +49,9 @@ import {
   calcImc,
 } from '../../lib/expediente-clinico'
 import { uploadFileToCloudinary } from '../../lib/cloudinary-upload'
+import { uploadArchivoPrivado } from '../../lib/private-upload'
+import { AudioPrivado } from '../MedioPrivado'
+import { AvisoNoUrgencia } from '../AvisoNoUrgencia'
 import { RespaldoDestinoDialog } from '../RespaldoDestinoDialog'
 
 type Props = { variant?: 'page' | 'embedded'; title?: string }
@@ -261,6 +264,7 @@ export function ExpedienteClinicoApp({ variant = 'page', title }: Props) {
   return (
     <div className={wrapper}>
       <div className="mx-auto max-w-5xl space-y-4">
+        <AvisoNoUrgencia className="print:hidden" />
         <header className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-cyan-500/30 to-emerald-500/30 ring-1 ring-cyan-400/40">
@@ -1008,9 +1012,7 @@ function DetailView({
                     {nv.ta && `T/A ${nv.ta} `}{nv.fc && `FC ${nv.fc} `}{nv.temp && `T ${nv.temp} `}{nv.spo2 && `SpO₂ ${nv.spo2} `}{nv.bmi && `IMC ${nv.bmi}`}
                   </p>
                 )}
-                {n.audio_url && (
-                  <audio controls preload="none" src={n.audio_url} className="h-9 w-full" />
-                )}
+                {n.audio_url && <AudioPrivado src={String(n.audio_url)} />}
                 <p className="text-[10px] text-slate-500">{n.author_label}</p>
               </li>
             )
@@ -1113,7 +1115,7 @@ function NotaForm({ pacienteId, onSaved }: { pacienteId: string; onSaved: () => 
         setSubiendo(true)
         try {
           const file = new File([audioBlob], 'consulta.webm', { type: 'audio/webm' })
-          audio_url = await uploadFileToCloudinary(file)
+          audio_url = await uploadArchivoPrivado(file, 'expediente')
         } finally {
           setSubiendo(false)
         }

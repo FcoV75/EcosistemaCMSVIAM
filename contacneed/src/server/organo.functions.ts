@@ -3,6 +3,12 @@ import { askLlm } from '../lib/llm'
 import { getServerUser } from '../lib/auth'
 import { createSupabaseAdminClient } from '../lib/supabase.server'
 import { resolveAvatarUrl } from '../lib/default-avatar'
+import {
+  ENCUENTRO_LIMITE,
+  clausulaEncuentro,
+  consumirRitmo,
+  tokensEncuentro,
+} from '../lib/busqueda-perfiles'
 import { parecePedidoEncuentro } from '../lib/organo-contratos'
 
 export type CandidatoEncuentro = {
@@ -49,7 +55,26 @@ export const proponerEncuentroFn = createServerFn({ method: 'POST' })
       }
     }
 
-    const q = extraerOficio(necesidad).toLowerCase()
+    const tokens = tokensEncuentro(extraerOficio(necesidad))
+    if (!tokens.length) {
+      return {
+        ok: true as const,
+        veto: 'presentar_contacto' as const,
+        ejecutado: false as const,
+        mensaje: 'Describe el oficio con un poco más de detalle. Nadie fue contactado.',
+        candidatos: [] as CandidatoEncuentro[],
+      }
+    }
+    if (!consumirRitmo(`encuentro:${user?.id || 'anon'}`, 12, 60_000)) {
+      return {
+        ok: true as const,
+        veto: 'presentar_contacto' as const,
+        ejecutado: false as const,
+        mensaje: 'Vas muy rápido. Espera un momento antes de pedir otro encuentro.',
+        candidatos: [] as CandidatoEncuentro[],
+      }
+    }
+
     const supabase = createSupabaseAdminClient()
     let query = supabase
       .from('perfiles')
@@ -57,8 +82,9 @@ export const proponerEncuentroFn = createServerFn({ method: 'POST' })
         'id, nombre, estado, municipio, habilidad_empirica, descripcion_profesion, avatar_url, verificado, bloqueado',
       )
       .eq('bloqueado', false)
+      .or(clausulaEncuentro(tokens))
       .order('nombre', { ascending: true })
-      .limit(400)
+      .limit(ENCUENTRO_LIMITE)
 
     const estado = data.estado?.trim()
     if (estado) query = query.eq('estado', estado)
@@ -68,13 +94,6 @@ export const proponerEncuentroFn = createServerFn({ method: 'POST' })
 
     const candidatos: CandidatoEncuentro[] = (rows ?? [])
       .filter((row) => row.id !== user?.id)
-      .filter((row) => {
-        const haystack = [row.nombre, row.habilidad_empirica, row.descripcion_profesion, row.estado, row.municipio]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-        return haystack.includes(q) || q.split(' ').filter((w) => w.length > 3).some((w) => haystack.includes(w))
-      })
       .slice(0, 5)
       .map((row) => ({
         id: row.id,

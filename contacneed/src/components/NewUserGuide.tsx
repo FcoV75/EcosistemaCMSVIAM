@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router'
 import {
   ONBOARDING_STEPS,
 } from '../lib/onboarding-guide'
+import { limpiarMarkdownVisible } from '../lib/texto-limpio'
 import { getPersonalizedGuideFn } from '../server/support.functions'
 
 type NewUserGuideProps = {
@@ -30,25 +31,40 @@ export function NewUserGuide({ open, onClose, autoOpened }: NewUserGuideProps) {
     if (open) setStepIndex(0)
   }, [open])
 
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
   if (!open) return null
 
   const handleClose = (remember: boolean) => {
     onClose(remember)
   }
 
+  const consejo = limpiarMarkdownVisible(
+    guideQuery.data?.tip ??
+      'Explora la pizarra y filtra por tu estado cuando quieras ver contenido local.',
+  )
+
   return (
-    <div className="fixed inset-0 z-[65] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
-      <div className="cn-glass relative w-full max-w-lg overflow-hidden rounded-2xl border border-amber-500/25 shadow-2xl">
+    <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/65 p-3 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="cn-glass relative flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-amber-500/25 shadow-2xl">
         <button
           type="button"
           onClick={() => handleClose(false)}
-          className="absolute right-4 top-4 z-10 text-purple-200 hover:text-white"
+          className="absolute right-3 top-3 z-20 rounded-full bg-black/35 p-1.5 text-white hover:bg-black/55"
           aria-label="Cerrar guía"
         >
           <X size={18} />
         </button>
 
-        <div className={`bg-gradient-to-r ${step.accent} px-6 pb-8 pt-6`}>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={`bg-gradient-to-r ${step.accent} px-6 pb-8 pt-6 pr-12`}>
           <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-white/80">
             Guía ContacNeed · Paso {stepIndex + 1} de {ONBOARDING_STEPS.length}
           </p>
@@ -83,9 +99,7 @@ export function NewUserGuide({ open, onClose, autoOpened }: NewUserGuideProps) {
                 Consejo personalizado
               </div>
               <p className="text-sm text-purple-100/85">
-                {guideQuery.isLoading
-                  ? 'Preparando recomendación para ti...'
-                  : guideQuery.data?.tip ?? 'Explora la pizarra y filtra por tu estado cuando quieras ver contenido local.'}
+                {guideQuery.isLoading ? 'Preparando recomendación para ti...' : consejo}
               </p>
             </div>
           )}
@@ -152,6 +166,7 @@ export function NewUserGuide({ open, onClose, autoOpened }: NewUserGuideProps) {
               </Link>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>

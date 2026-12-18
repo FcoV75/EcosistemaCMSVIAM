@@ -1,5 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
+import { MAPA_RUTAS_CONTACNEED, responderSoporteIa } from '../lib/ia-privada-soporte'
 import { askLlm } from '../lib/llm'
+import { limpiarMarkdownVisible } from '../lib/texto-limpio'
 import { getServerProfile, getServerUser } from '../lib/auth'
 import { createSupabaseAdminClient } from '../lib/supabase.server'
 import { type SesionViva } from '../lib/cursos-educativos'
@@ -163,7 +165,7 @@ Eres la guía de bienvenida del Ecosistema CMS VIAM / ContacNeed. Da UN consejo 
     maxSentences: 3,
   })
 
-  if (answer) return { tip: answer }
+  if (answer) return { tip: limpiarMarkdownVisible(answer) }
 
   if (!user) {
     return {
@@ -207,25 +209,26 @@ export const askSupportBotFn = createServerFn({ method: 'POST' })
       }
     }
 
-    const answer = await askLlm({
-      system: `${SYSTEM_CONTEXT}
+    const system = `${SYSTEM_CONTEXT}
+
+${MAPA_RUTAS_CONTACNEED}
 
 ${PIZARRA_SKILL}
 
 Eres el asistente de la pizarra y soporte de ContacNeed. Responde en español mexicano, máximo 6 oraciones, tono cercano y profesional.
 Si piden ideas de publicación, da 2 o 3 sugerencias concretas (foto, YouTube o material propio) según el oficio del perfil.
 Nunca inventes precios de la Escuela, cuotas en vivo ni ligas de Zoom.
+No uses Markdown ni asteriscos. No inventes secciones: no existe «Apps».
 Si no sabes algo técnico, indica cómo contactar soporte.
 Perfil actual:
-${context}`,
-      user: question,
-      maxSentences: 6,
-      maxTokens: 900,
+${context}`
+
+    return responderSoporteIa({
+      question,
+      system,
+      ritmoKey: user?.id || 'anon',
+      faq: matchFaq,
     })
-
-    if (answer) return { answer }
-
-    return { answer: matchFaq(question) }
   })
 
 export const sugerirPublicacionPizarraFn = createServerFn({ method: 'POST' })

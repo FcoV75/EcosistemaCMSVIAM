@@ -45,6 +45,7 @@ import {
   movimientosToCsv,
   periodoLabel,
 } from '../../lib/contador-privado'
+import { htmlResumenContador } from '../../lib/contador-impresion'
 import { uploadFileToCloudinary } from '../../lib/cloudinary-upload'
 import { RespaldoDestinoDialog } from '../RespaldoDestinoDialog'
 
@@ -669,33 +670,29 @@ function Workspace() {
       setError('Permite ventanas emergentes para imprimir el resumen.')
       return
     }
-    const porCat = (resumen?.porCategoria ?? [])
-      .map(
-        (c) =>
-          `<tr><td>${c.tipo}</td><td>${categoriaLabel(c.tipo, c.categoria)}</td><td>${c.count}</td><td style="text-align:right">${formatMxnFromCentavos(c.totalCentavos)}</td></tr>`,
-      )
-      .join('')
-    const movRows = movimientos
-      .map(
-        (m) =>
-          `<tr><td>${m.fecha}</td><td>${m.tipo}</td><td>${categoriaLabel(m.tipo, m.categoria)}</td><td>${m.concepto}</td><td style="text-align:right">${formatMxnFromCentavos(m.monto_centavos)}</td></tr>`,
-      )
-      .join('')
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"/><title>Resumen Contador ${periodoLabel(anio, mes)}</title>
-      <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}h1{font-size:1.25rem}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}th,td{border:1px solid #ddd;padding:6px;text-align:left}.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.card{border:1px solid #ddd;padding:10px;border-radius:8px}p.note{font-size:11px;color:#555;margin-top:24px}</style></head><body>
-      <h1>Tu Contador Privado · ${periodoLabel(anio, mes)}</h1>
-      <div class="nums">
-        <div class="card"><strong>Ingresos</strong><div>${formatMxnFromCentavos(resumen?.ingresosCentavos ?? 0)}</div></div>
-        <div class="card"><strong>Egresos</strong><div>${formatMxnFromCentavos(resumen?.egresosCentavos ?? 0)}</div></div>
-        <div class="card"><strong>Saldo del mes</strong><div>${formatMxnFromCentavos(resumen?.saldoCentavos ?? 0)}</div></div>
-      </div>
-      <p><strong>Saldo acumulado del año:</strong> ${formatMxnFromCentavos(resumen?.saldoAcumuladoCentavos ?? resumen?.saldoCentavos ?? 0)}</p>
-      <h2>Por categoría</h2>
-      <table><thead><tr><th>Tipo</th><th>Categoría</th><th>#</th><th>Total</th></tr></thead><tbody>${porCat || '<tr><td colspan="4">Sin datos</td></tr>'}</tbody></table>
-      <h2>Movimientos</h2>
-      <table><thead><tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Concepto</th><th>Monto</th></tr></thead><tbody>${movRows || '<tr><td colspan="5">Sin movimientos</td></tr>'}</tbody></table>
-      <p class="note">${CONTADOR_DISCLAIMER}</p>
-      <script>window.onload=()=>{window.print()}</script></body></html>`)
+    w.document.write(
+      htmlResumenContador({
+        tituloPeriodo: periodoLabel(anio, mes),
+        ingresos: formatMxnFromCentavos(resumen?.ingresosCentavos ?? 0),
+        egresos: formatMxnFromCentavos(resumen?.egresosCentavos ?? 0),
+        saldo: formatMxnFromCentavos(resumen?.saldoCentavos ?? 0),
+        saldoAnio: formatMxnFromCentavos(resumen?.saldoAcumuladoCentavos ?? resumen?.saldoCentavos ?? 0),
+        categorias: (resumen?.porCategoria ?? []).map((c) => ({
+          tipo: c.tipo,
+          categoria: categoriaLabel(c.tipo, c.categoria),
+          count: c.count,
+          total: formatMxnFromCentavos(c.totalCentavos),
+        })),
+        movimientos: movimientos.map((m) => ({
+          fecha: m.fecha,
+          tipo: m.tipo,
+          categoria: categoriaLabel(m.tipo, m.categoria),
+          concepto: m.concepto,
+          monto: formatMxnFromCentavos(m.monto_centavos),
+        })),
+        nota: CONTADOR_DISCLAIMER,
+      }),
+    )
     w.document.close()
   }
 

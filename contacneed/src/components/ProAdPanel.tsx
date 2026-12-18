@@ -3,6 +3,7 @@ import { BadgeCheck, Crown, ExternalLink, Sparkles } from 'lucide-react'
 import { useIdentity } from '../lib/identity-context'
 import { resolveAvatarUrl } from '../lib/default-avatar'
 import { fetchProPanelItems } from '../lib/pro-ads-client'
+import { enlacePublicoSeguro } from '../lib/enlace-publico'
 import type { MexicoState } from '../lib/mexico-states'
 
 type ProAdPanelProps = {
@@ -103,7 +104,7 @@ function ProCard({
             </p>
           )}
         </div>
-        {pro.enlace_url && <ExternalLink size={14} className="shrink-0 text-amber-300/70" />}
+        {enlacePublicoSeguro(pro.enlace_url) && <ExternalLink size={14} className="shrink-0 text-amber-300/70" />}
       </div>
       <div className="mt-3 flex items-center gap-1">
         <Crown size={12} className="text-amber-400" />
@@ -112,9 +113,16 @@ function ProCard({
     </div>
   )
 
-  if (pro.enlace_url) {
+  const href = enlacePublicoSeguro(pro.enlace_url)
+  if (href) {
+    const externo = href.startsWith('https://')
     return (
-      <a href={pro.enlace_url} target="_blank" rel="noopener noreferrer" className="block">
+      <a
+        href={href}
+        target={externo ? '_blank' : undefined}
+        rel={externo ? 'noopener noreferrer' : undefined}
+        className="block"
+      >
         {body}
       </a>
     )

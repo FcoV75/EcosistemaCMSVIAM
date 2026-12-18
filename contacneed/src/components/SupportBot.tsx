@@ -6,6 +6,7 @@ import { askSupportBotFn } from '../server/support.functions'
 import { orientarOrganoFn, proponerEncuentroFn, type CandidatoEncuentro } from '../server/organo.functions'
 import { ORGANO_STORAGE_VOZ, parecePedidoEncuentro } from '../lib/organo-contratos'
 import type { MexicoState } from '../lib/mexico-states'
+import { limpiarMarkdownVisible } from '../lib/texto-limpio'
 
 type ChatMessage = {
   id: string
@@ -174,14 +175,14 @@ export function SupportBot({ selectedState = '' }: SupportBotProps) {
           type="button"
           aria-label="Abrir órgano de encuentro ContacNeed"
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 to-amber-500 text-white shadow-2xl shadow-purple-900/50 transition hover:scale-105 hover:shadow-amber-500/30"
+          className="fixed bottom-20 left-3 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 to-amber-500 text-white shadow-2xl shadow-purple-900/50 transition hover:scale-105 hover:shadow-amber-500/30 lg:bottom-6 lg:left-auto lg:right-6"
         >
           <Bot size={24} />
         </button>
       )}
 
       {open && (
-        <div className="fixed bottom-6 right-6 z-[60] flex h-[min(78vh,560px)] w-[min(100vw-2rem,400px)] flex-col overflow-hidden rounded-2xl border border-purple-500/30 bg-slate-950/95 shadow-2xl shadow-purple-900/40 backdrop-blur-xl">
+        <div className="fixed bottom-20 left-3 z-[60] flex h-[min(70dvh,560px)] w-[min(100vw-1.5rem,400px)] flex-col overflow-hidden rounded-2xl border border-purple-500/30 bg-slate-950/95 shadow-2xl shadow-purple-900/40 backdrop-blur-xl lg:bottom-6 lg:left-auto lg:right-6">
           <div className="flex items-center justify-between bg-gradient-to-r from-purple-700 to-purple-900 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/20">
@@ -221,7 +222,9 @@ export function SupportBot({ selectedState = '' }: SupportBotProps) {
                     : 'bg-purple-900/50 text-purple-50'
                 }`}
               >
-                <p className="whitespace-pre-wrap">{message.text}</p>
+                <p className="whitespace-pre-wrap">
+                  {message.role === 'bot' ? limpiarMarkdownVisible(message.text) : message.text}
+                </p>
                 {message.candidatos && message.candidatos.length > 0 && (
                   <ul className="mt-2 space-y-1.5">
                     {message.candidatos.map((c) => (

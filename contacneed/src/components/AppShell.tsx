@@ -1,5 +1,5 @@
-import { Link } from '@tanstack/react-router'
-import { LogOut, Mail } from 'lucide-react'
+import { Link, useRouterState } from '@tanstack/react-router'
+import { LogOut, Mail, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AuthModal, type AuthTab } from './AuthModal'
@@ -16,6 +16,7 @@ import { ProAdModal } from './ProAdModal'
 import { ProAdPanel } from './ProAdPanel'
 import { AmigosEnLinea } from './AmigosEnLinea'
 import { RadioLauncher } from './RadioLauncher'
+import { MobileTabBar } from './MobileTabBar'
 import { SidebarNav } from './SidebarNav'
 import { StateSelector } from './StateSelector'
 import { SupportBot } from './SupportBot'
@@ -62,6 +63,8 @@ export function AppShell({
     return { dias, fecha: new Date(m.expiresAt).toLocaleDateString('es-MX') }
   })()
   const [signingOut, setSigningOut] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [renewBannerDismissed, setRenewBannerDismissed] = useState(false)
   const [showProAdModal, setShowProAdModal] = useState(false)
   const [showMemberOnboarding, setShowMemberOnboarding] = useState(false)
@@ -79,6 +82,19 @@ export function AppShell({
       setShowMemberOnboarding(false)
     }
   }, [user, profile?.needs_onboarding])
+
+  useEffect(() => {
+    setMobileMenuOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileMenuOpen])
 
   const openAuth = (tab: AuthTab, required = false) => {
     setAuthModal({ open: true, tab, required })
@@ -100,7 +116,7 @@ export function AppShell({
   }
 
   return (
-      <div className="cn-metallic-bg relative min-h-dvh text-white lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
+      <div className="cn-metallic-bg relative min-h-dvh pb-36 text-white lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:pb-0">
         <div
           className="pointer-events-none fixed inset-0 flex items-center justify-center opacity-[0.04]"
           aria-hidden
@@ -207,22 +223,35 @@ export function AppShell({
 
         <div className="relative mx-auto grid w-full max-w-[90rem] flex-1 grid-cols-1 gap-6 px-4 py-6 lg:min-h-0 lg:grid-cols-12 lg:overflow-hidden lg:px-6">
           <aside className="order-2 space-y-4 lg:order-none lg:col-span-3 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
-            <SidebarNav
-              onOpenStripe={onOpenStripe}
-              onPublishProAd={() => setShowProAdModal(true)}
-              onOpenGuide={onboarding.openGuide}
-              isPro={isPro}
-              isLoggedIn={Boolean(user)}
-              onSignOut={user ? handleSignOut : undefined}
-              signingOut={signingOut}
-              onOpenAuth={openAuth}
-            />
-            <StateSelector value={selectedState} onChange={onStateChange} variant="sidebar" />
+            <div className="hidden lg:block">
+              <SidebarNav
+                onOpenStripe={onOpenStripe}
+                onPublishProAd={() => setShowProAdModal(true)}
+                onOpenGuide={onboarding.openGuide}
+                isPro={isPro}
+                isLoggedIn={Boolean(user)}
+                onSignOut={user ? handleSignOut : undefined}
+                signingOut={signingOut}
+                onOpenAuth={openAuth}
+              />
+            </div>
+            <div className="hidden lg:block">
+              <StateSelector value={selectedState} onChange={onStateChange} variant="sidebar" />
+            </div>
             <RadioLauncher />
             <AmigosEnLinea />
           </aside>
 
           <main className="order-1 min-w-0 lg:order-none lg:col-span-6 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:px-1">
+            <div className="mb-4 lg:hidden">
+              <StateSelector
+                value={selectedState}
+                onChange={onStateChange}
+                variant="sidebar"
+                inputId="estado-filter-movil"
+              />
+            </div>
+            <GuestBrowseGate onAskAuth={handleGateOpen} placement="inline" />
             {user && profile?.needs_onboarding && !showMemberOnboarding && (
               <div className="mb-4 rounded-xl border border-amber-400/35 bg-amber-950/40 px-4 py-3 text-sm text-amber-50">
                 <p className="font-semibold">Completa cómo quieres participar</p>
@@ -310,6 +339,52 @@ export function AppShell({
           />
         </div>
 
+        <MobileTabBar onOpenMenu={() => setMobileMenuOpen(true)} />
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <button
+              type="button"
+              className="absolute inset-0 bg-black/60"
+              aria-label="Cerrar menú"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="absolute inset-y-0 left-0 w-[min(100%,20rem)] overflow-y-auto bg-slate-950 p-4 shadow-2xl">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-sm font-bold text-amber-100">Menú</p>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-full p-2 text-purple-100"
+                  aria-label="Cerrar"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <SidebarNav
+                onOpenStripe={() => {
+                  setMobileMenuOpen(false)
+                  onOpenStripe()
+                }}
+                onPublishProAd={() => {
+                  setMobileMenuOpen(false)
+                  setShowProAdModal(true)
+                }}
+                onOpenGuide={() => {
+                  setMobileMenuOpen(false)
+                  onboarding.openGuide()
+                }}
+                isPro={isPro}
+                isLoggedIn={Boolean(user)}
+                onSignOut={user ? handleSignOut : undefined}
+                signingOut={signingOut}
+                onOpenAuth={(tab) => {
+                  setMobileMenuOpen(false)
+                  openAuth(tab)
+                }}
+              />
+            </div>
+          </div>
+        )}
         <SupportBot selectedState={selectedState} />
         <StripeSubscriptionModal
           open={showStripeModal}
@@ -336,7 +411,7 @@ export function AppShell({
             window.location.reload()
           }}
         />
-        <GuestBrowseGate onAskAuth={handleGateOpen} />
+        <GuestBrowseGate onAskAuth={handleGateOpen} placement="gate" />
         <LastSeenPing />
         <LiveSocialBridge />
       </div>
