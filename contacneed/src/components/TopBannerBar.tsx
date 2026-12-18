@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Megaphone } from 'lucide-react'
 import { fetchActiveAds } from '../lib/ads-client'
+import { enlacePublicoSeguro } from '../lib/enlace-publico'
 import type { MexicoState } from '../lib/mexico-states'
 
 type TopBannerBarProps = {
@@ -39,12 +40,14 @@ function BannerItem({ ad }: { ad: { id: string; titulo: string; cuerpo?: string 
     </>
   )
 
-  if (ad.enlace_url) {
+  const href = enlacePublicoSeguro(ad.enlace_url)
+  if (href) {
+    const externo = href.startsWith('https://')
     return (
       <a
-        href={ad.enlace_url}
-        target="_blank"
-        rel="noopener noreferrer"
+        href={href}
+        target={externo ? '_blank' : undefined}
+        rel={externo ? 'noopener noreferrer' : undefined}
         className="shrink-0 whitespace-nowrap text-xs hover:text-amber-200 sm:text-sm"
       >
         {content}

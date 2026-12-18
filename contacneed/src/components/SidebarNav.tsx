@@ -5,6 +5,7 @@ import {
   Building2,
   Crown,
   Gem,
+  HeartPulse,
   HelpCircle,
   Home,
   LogIn,
@@ -54,6 +55,15 @@ export function SidebarNav({
           >
             <Home size={18} className="text-amber-400" />
             Pizarra
+          </Link>
+        </li>
+        <li>
+          <Link
+            to="/vida-diaria"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-purple-100 transition hover:bg-white/10 [&.active]:bg-gradient-to-r [&.active]:from-amber-600/20 [&.active]:to-purple-600/20"
+          >
+            <HeartPulse size={18} className="text-teal-300" />
+            Vida Diaria
           </Link>
         </li>
         <li>
@@ -214,7 +224,7 @@ export function SidebarNav({
               <button
                 type="button"
                 onClick={() => onOpenAuth('register')}
-                className="flex w-full items-center gap-3 rounded-xl bg-gradient-to-r from-amber-600/25 to-purple-600/25 px-3 py-2.5 text-sm font-bold text-amber-100 transition hover:from-amber-600/35 hover:to-purple-600/35"
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-purple-100 transition hover:bg-white/10"
               >
                 <UserPlus size={18} className="text-amber-400" />
                 Registrarse

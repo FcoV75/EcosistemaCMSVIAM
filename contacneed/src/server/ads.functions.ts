@@ -3,6 +3,7 @@ import { createSupabaseAdminClient } from '../lib/supabase.server'
 import { requireAdminUser, requireProUser } from '../lib/auth'
 import { getMaxProAds } from '../lib/plan-limits'
 import { isPlaceholderAvatarUrl, resolveAvatarUrl } from '../lib/default-avatar'
+import { enlacePublicoSeguro } from '../lib/enlace-publico'
 
 export type AnuncioRow = {
   id: string
@@ -24,6 +25,16 @@ async function assertAdmin() {
   const admin = await requireAdminUser()
   if (!admin) throw new Error('Acceso denegado')
   return admin
+}
+
+function enlaceAnuncio(raw?: string | null) {
+  const value = String(raw || '').trim()
+  if (!value) return null
+  const seguro = enlacePublicoSeguro(value)
+  if (!seguro) {
+    throw new Error('El enlace debe ser https:// válido o una ruta interna que empiece por /.')
+  }
+  return seguro
 }
 
 function isActive(ad: AnuncioRow) {
@@ -80,6 +91,7 @@ export const getActiveAdsFn = createServerFn({ method: 'GET' })
         ...ad,
         imagen_url: realAvatar,
         avatar_url: realAvatar,
+        enlace_url: enlacePublicoSeguro(ad.enlace_url) || null,
         titulo: ad.titulo || profile?.nombre || 'Profesional PRO',
       }
     })
@@ -117,7 +129,7 @@ export const saveAdFn = createServerFn({ method: 'POST' })
       titulo: data.titulo.trim(),
       cuerpo: data.cuerpo ?? null,
       imagen_url: data.imagen_url ?? null,
-      enlace_url: data.enlace_url ?? null,
+      enlace_url: enlaceAnuncio(data.enlace_url),
       estado: data.estado ?? null,
       tipo: data.tipo ?? 'banner',
       activo: data.activo ?? true,
@@ -184,7 +196,7 @@ export const publishMyProAdFn = createServerFn({ method: 'POST' })
         titulo: data.titulo?.trim() || profile?.nombre?.trim() || 'Profesional PRO',
         cuerpo: data.cuerpo?.trim() || profile?.descripcion_profesion || profile?.habilidad_empirica || null,
         imagen_url: avatar,
-        enlace_url: data.enlace_url?.trim() || null,
+        enlace_url: enlaceAnuncio(data.enlace_url),
         usuario_id: user.id,
         estado: profile?.estado ?? null,
         tipo: 'pro',
@@ -210,7 +222,7 @@ export const createProAdFromProfileFn = createServerFn({ method: 'POST' })
         titulo: data.titulo.trim(),
         cuerpo: data.cuerpo ?? null,
         imagen_url: data.imagen_url ?? null,
-        enlace_url: data.enlace_url ?? null,
+        enlace_url: enlaceAnuncio(data.enlace_url),
         usuario_id: admin.user.id,
         tipo: 'pro',
         activo: true,

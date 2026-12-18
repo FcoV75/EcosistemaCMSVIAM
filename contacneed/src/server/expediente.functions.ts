@@ -22,6 +22,7 @@ import {
   getExpedienteAccess,
 } from '../lib/expediente-entitlements'
 import { getCmsPlusStatus } from '../lib/cms-plus-entitlements'
+import { refPrivadaAutorizada } from '../lib/private-media'
 
 async function requireExpedienteUser() {
   const session = await requireActiveUser()
@@ -379,6 +380,9 @@ export const addExpedienteNotaFn = createServerFn({ method: 'POST' })
     if (!data.diagnostico?.trim()) throw new Error('Diagnóstico obligatorio')
     if (!data.evolucion?.trim() && !data.audio_url) {
       throw new Error('Evolución escrita o grabación de audio es obligatoria')
+    }
+    if (data.audio_url && !refPrivadaAutorizada(data.audio_url, user.id, 'expediente')) {
+      throw new Error('El audio de la consulta debe guardarse en almacenamiento privado.')
     }
     if (!data.tratamiento?.trim()) throw new Error('Tratamiento / indicaciones obligatorias')
     if (!data.pronostico?.trim()) throw new Error('Pronóstico obligatorio')

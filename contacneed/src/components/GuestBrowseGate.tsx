@@ -10,9 +10,11 @@ const GUEST_DISMISS_KEY = 'cn_guest_gate_dismissed'
 
 type GuestBrowseGateProps = {
   onAskAuth: () => void
+  /** inline: aviso en el flujo (no tapa el filtro). gate: solo el modal al vencer el tiempo. */
+  placement?: 'inline' | 'gate'
 }
 
-export function GuestBrowseGate({ onAskAuth }: GuestBrowseGateProps) {
+export function GuestBrowseGate({ onAskAuth, placement = 'inline' }: GuestBrowseGateProps) {
   const { user } = useIdentity()
   const [gateOpen, setGateOpen] = useState(false)
   const [minutesLeft, setMinutesLeft] = useState<number | null>(null)
@@ -81,9 +83,10 @@ export function GuestBrowseGate({ onAskAuth }: GuestBrowseGateProps) {
   if (user) return null
 
   if (!gateOpen) {
+    if (placement === 'gate') return null
     if (minutesLeft === null || minutesLeft <= 0) return null
     return (
-      <div className="fixed bottom-24 left-4 z-40 max-w-xs rounded-xl border border-amber-400/30 bg-slate-950/90 px-4 py-3 text-xs text-amber-100 shadow-lg">
+      <div className="mb-4 rounded-xl border border-amber-400/30 bg-slate-950/90 px-4 py-3 text-xs text-amber-100">
         Explora libremente. Regístrate para publicar y seguir sin límites.
         {minutesLeft <= 2 && (
           <span className="mt-1 block font-semibold text-amber-300">
@@ -94,8 +97,10 @@ export function GuestBrowseGate({ onAskAuth }: GuestBrowseGateProps) {
     )
   }
 
+  if (placement === 'inline') return null
+
   return (
-    <div className="fixed inset-x-0 bottom-4 z-[55] mx-auto max-w-lg px-4">
+    <div className="fixed inset-x-0 bottom-20 z-[55] mx-auto max-w-lg px-4 lg:bottom-4">
       <div className="rounded-2xl border border-amber-400/40 bg-slate-950/95 px-5 py-4 text-center shadow-2xl">
         <p className="text-sm font-bold text-white">¿Quieres seguir con todo el potencial?</p>
         <p className="mt-2 text-sm text-purple-200/80">

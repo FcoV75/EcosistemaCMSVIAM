@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Stethoscope } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
+import { AvisoNoUrgencia } from '../components/AvisoNoUrgencia'
 import { ExpedienteClinicoApp } from '../components/expediente/ExpedienteClinicoApp'
 import { SectionHelpHint } from '../components/SectionHelpHint'
 import { DEFAULT_BROWSE_FILTER, type MexicoState } from '../lib/mexico-states'
@@ -108,6 +109,8 @@ function ExpedienteClinicoPage() {
         ) : unlocked ? (
           <ExpedienteClinicoApp variant="page" />
         ) : (
+          <div className="space-y-4">
+          <AvisoNoUrgencia />
           <section className="cn-glass space-y-5 rounded-2xl border border-cyan-400/25 p-5 md:p-6">
             <div>
               <h2 className="text-lg font-bold text-cyan-100">Activa tu consultorio digital</h2>
@@ -165,6 +168,7 @@ function ExpedienteClinicoPage() {
                   : `Suscribirme · ${access?.precioLabel || ''}`}
             </button>
           </section>
+          </div>
         )}
       </div>
     </AppShell>

@@ -2,7 +2,10 @@ import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, FileText, Paperclip, Send, Wifi, WifiOff, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { uploadFileToCloudinary, cloudinaryPdfDeliveryUrl } from '../lib/cloudinary-upload'
+import { cloudinaryPdfDeliveryUrl } from '../lib/cloudinary-upload'
+import { uploadArchivoPrivado } from '../lib/private-upload'
+import { esRefPrivada } from '../lib/private-media'
+import { useMedioAccesible } from './MedioPrivado'
 import { chatRoomId, getSupabaseBrowserClient } from '../lib/supabase.browser'
 import { getSupabaseBrowserSessionFn } from '../server/auth.functions'
 import {
@@ -87,19 +90,30 @@ function ChatAttachmentView({
   attachment: ChatAttachment
   mine: boolean
 }) {
+  const medio = useMedioAccesible(attachment.url)
   const mime = attachment.mimeType ?? ''
+  const src = medio.url || ''
   const isPdf =
     mime === 'application/pdf' || /\.pdf(\?|$)/i.test(attachment.url) || /\.pdf$/i.test(attachment.fileName || '')
   const isImage =
     !isPdf &&
-    (mime.startsWith('image/') || /\.(gif|jpe?g|png|webp)(\?|$)/i.test(attachment.url))
-  const isVideo = mime.startsWith('video/') || /\.(mp4|mov|webm)(\?|$)/i.test(attachment.url)
-  const isAudio = mime.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac)(\?|$)/i.test(attachment.url)
+    (mime.startsWith('image/') || /\.(gif|jpe?g|png|webp)(\?|$)/i.test(src || attachment.fileName || ''))
+  const isVideo =
+    !mime.startsWith('audio/') &&
+    (mime.startsWith('video/') || /\.(mp4|mov|webm)(\?|$)/i.test(src || attachment.fileName || ''))
+  const isAudio = mime.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac|webm)(\?|$)/i.test(attachment.fileName || src)
+
+  if (medio.loading) {
+    return <p className="mt-2 text-[11px] text-purple-200/70">Abriendo adjunto privado…</p>
+  }
+  if (esRefPrivada(attachment.url) && !src) {
+    return <p className="mt-2 text-[11px] text-rose-300">{medio.error || 'Adjunto no disponible'}</p>
+  }
 
   if (isImage || isVideo) {
     return (
       <div className="mt-2 overflow-hidden rounded-xl">
-        <PostMedia mediaUrl={attachment.url} mediaType={isVideo ? 'video' : undefined} compact />
+        <PostMedia mediaUrl={src} mediaType={isVideo ? 'video' : undefined} compact />
       </div>
     )
   }
@@ -107,7 +121,7 @@ function ChatAttachmentView({
   if (isAudio) {
     return (
       <div className="mt-2">
-        <audio controls src={attachment.url} className="w-full max-w-xs" preload="metadata" />
+        <audio controls src={src} className="w-full max-w-xs" preload="metadata" />
         {attachment.fileName ? (
           <p className={`mt-1 truncate text-[11px] ${mine ? 'text-slate-700' : 'text-purple-300/70'}`}>
             {attachment.fileName}
@@ -118,7 +132,7 @@ function ChatAttachmentView({
   }
 
   const sizeLabel = formatBytes(attachment.sizeBytes)
-  const href = isPdf ? cloudinaryPdfDeliveryUrl(attachment.url) : attachment.url
+  const href = isPdf && !esRefPrivada(attachment.url) ? cloudinaryPdfDeliveryUrl(src) : src
   return (
     <a
       href={href}
@@ -298,7 +312,7 @@ export function RealtimeChat({
     const token = ++uploadTokenRef.current
     setUploading(true)
     const promise = (async (): Promise<ChatAttachment> => {
-      const url = await uploadFileToCloudinary(file)
+      const url = await uploadArchivoPrivado(file, 'chat', peerId)
       return {
         url,
         mimeType: file.type || null,
@@ -341,7 +355,7 @@ export function RealtimeChat({
         } else {
           setUploading(true)
           try {
-            const url = await uploadFileToCloudinary(payload.file)
+            const url = await uploadArchivoPrivado(payload.file, 'chat', peerId)
             adjunto = {
               url,
               mimeType: payload.file.type || null,

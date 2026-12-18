@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AvisosRouteImport } from './routes/avisos'
 import { Route as CirculoCmsPlusRouteImport } from './routes/circulo-cms-plus'
+import { Route as CopilotoRouteImport } from './routes/copiloto'
 import { Route as EscuelaRouteImport } from './routes/escuela'
 import { Route as ExpedienteClinicoRouteImport } from './routes/expediente-clinico'
 import { Route as GruposRouteImport } from './routes/grupos'
@@ -25,6 +26,7 @@ import { Route as RadioRouteImport } from './routes/radio'
 import { Route as RegistroRouteImport } from './routes/registro'
 import { Route as TerminosRouteImport } from './routes/terminos'
 import { Route as TuContadorPrivadoRouteImport } from './routes/tu-contador-privado'
+import { Route as VidaDiariaRouteImport } from './routes/vida-diaria'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth/confirm'
 import { Route as AuthResetRouteImport } from './routes/auth/reset'
@@ -52,6 +54,11 @@ const AvisosRoute = AvisosRouteImport.update({
 const CirculoCmsPlusRoute = CirculoCmsPlusRouteImport.update({
   id: '/circulo-cms-plus',
   path: '/circulo-cms-plus',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CopilotoRoute = CopilotoRouteImport.update({
+  id: '/copiloto',
+  path: '/copiloto',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EscuelaRoute = EscuelaRouteImport.update({
@@ -114,6 +121,11 @@ const TuContadorPrivadoRoute = TuContadorPrivadoRouteImport.update({
   path: '/tu-contador-privado',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VidaDiariaRoute = VidaDiariaRouteImport.update({
+  id: '/vida-diaria',
+  path: '/vida-diaria',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -160,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/avisos': typeof AvisosRoute
   '/circulo-cms-plus': typeof CirculoCmsPlusRoute
+  '/copiloto': typeof CopilotoRoute
   '/escuela': typeof EscuelaRouteWithChildren
   '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/grupos': typeof GruposRouteWithChildren
@@ -172,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/registro': typeof RegistroRoute
   '/terminos': typeof TerminosRoute
   '/tu-contador-privado': typeof TuContadorPrivadoRoute
+  '/vida-diaria': typeof VidaDiariaRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/reset': typeof AuthResetRoute
@@ -186,6 +200,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/avisos': typeof AvisosRoute
   '/circulo-cms-plus': typeof CirculoCmsPlusRoute
+  '/copiloto': typeof CopilotoRoute
   '/escuela': typeof EscuelaRouteWithChildren
   '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/grupos': typeof GruposRouteWithChildren
@@ -198,6 +213,7 @@ export interface FileRoutesByTo {
   '/registro': typeof RegistroRoute
   '/terminos': typeof TerminosRoute
   '/tu-contador-privado': typeof TuContadorPrivadoRoute
+  '/vida-diaria': typeof VidaDiariaRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/reset': typeof AuthResetRoute
@@ -213,6 +229,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/avisos': typeof AvisosRoute
   '/circulo-cms-plus': typeof CirculoCmsPlusRoute
+  '/copiloto': typeof CopilotoRoute
   '/escuela': typeof EscuelaRouteWithChildren
   '/expediente-clinico': typeof ExpedienteClinicoRoute
   '/grupos': typeof GruposRouteWithChildren
@@ -225,6 +242,7 @@ export interface FileRoutesById {
   '/registro': typeof RegistroRoute
   '/terminos': typeof TerminosRoute
   '/tu-contador-privado': typeof TuContadorPrivadoRoute
+  '/vida-diaria': typeof VidaDiariaRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/reset': typeof AuthResetRoute
@@ -241,6 +259,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/avisos'
     | '/circulo-cms-plus'
+    | '/copiloto'
     | '/escuela'
     | '/expediente-clinico'
     | '/grupos'
@@ -253,6 +272,7 @@ export interface FileRouteTypes {
     | '/registro'
     | '/terminos'
     | '/tu-contador-privado'
+    | '/vida-diaria'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/reset'
@@ -267,6 +287,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/avisos'
     | '/circulo-cms-plus'
+    | '/copiloto'
     | '/escuela'
     | '/expediente-clinico'
     | '/grupos'
@@ -279,6 +300,7 @@ export interface FileRouteTypes {
     | '/registro'
     | '/terminos'
     | '/tu-contador-privado'
+    | '/vida-diaria'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/reset'
@@ -293,6 +315,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/avisos'
     | '/circulo-cms-plus'
+    | '/copiloto'
     | '/escuela'
     | '/expediente-clinico'
     | '/grupos'
@@ -305,6 +328,7 @@ export interface FileRouteTypes {
     | '/registro'
     | '/terminos'
     | '/tu-contador-privado'
+    | '/vida-diaria'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/reset'
@@ -320,6 +344,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AvisosRoute: typeof AvisosRoute
   CirculoCmsPlusRoute: typeof CirculoCmsPlusRoute
+  CopilotoRoute: typeof CopilotoRoute
   EscuelaRoute: typeof EscuelaRouteWithChildren
   ExpedienteClinicoRoute: typeof ExpedienteClinicoRoute
   GruposRoute: typeof GruposRouteWithChildren
@@ -332,6 +357,7 @@ export interface RootRouteChildren {
   RegistroRoute: typeof RegistroRoute
   TerminosRoute: typeof TerminosRoute
   TuContadorPrivadoRoute: typeof TuContadorPrivadoRoute
+  VidaDiariaRoute: typeof VidaDiariaRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
   AuthResetRoute: typeof AuthResetRoute
@@ -366,6 +392,13 @@ declare module '@tanstack/react-router' {
       path: '/circulo-cms-plus'
       fullPath: '/circulo-cms-plus'
       preLoaderRoute: typeof CirculoCmsPlusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/copiloto': {
+      id: '/copiloto'
+      path: '/copiloto'
+      fullPath: '/copiloto'
+      preLoaderRoute: typeof CopilotoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/escuela': {
@@ -450,6 +483,13 @@ declare module '@tanstack/react-router' {
       path: '/tu-contador-privado'
       fullPath: '/tu-contador-privado'
       preLoaderRoute: typeof TuContadorPrivadoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vida-diaria': {
+      id: '/vida-diaria'
+      path: '/vida-diaria'
+      fullPath: '/vida-diaria'
+      preLoaderRoute: typeof VidaDiariaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -562,6 +602,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AvisosRoute: AvisosRoute,
   CirculoCmsPlusRoute: CirculoCmsPlusRoute,
+  CopilotoRoute: CopilotoRoute,
   EscuelaRoute: EscuelaRouteWithChildren,
   ExpedienteClinicoRoute: ExpedienteClinicoRoute,
   GruposRoute: GruposRouteWithChildren,
@@ -574,6 +615,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegistroRoute: RegistroRoute,
   TerminosRoute: TerminosRoute,
   TuContadorPrivadoRoute: TuContadorPrivadoRoute,
+  VidaDiariaRoute: VidaDiariaRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,
   AuthResetRoute: AuthResetRoute,

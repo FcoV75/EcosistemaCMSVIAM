@@ -25,6 +25,11 @@ import {
   requireActiveUser,
   requireAdminUser,
 } from '../lib/auth'
+import {
+  decisionLecturaPerfilServidor,
+  perfilSinDatosSensiblesDeTerceros,
+} from '../lib/perfil-acceso'
+import { construirFilaOAuth, elegirFuenteMismoCorreo, parcheHerencia } from '../lib/oauth-profile-link'
 
 function parseAuthLinkParams(search: string) {
   const raw = String(search || '')
@@ -256,7 +261,21 @@ export const requireAdminUserFn = createServerFn({ method: 'GET' }).handler(asyn
 
 export const getServerProfileFn = createServerFn({ method: 'GET' })
   .inputValidator((userId: string) => userId)
-  .handler(async ({ data: userId }) => getServerProfile(userId))
+  .handler(async ({ data: userId }) => {
+    const session = await getServerUser()
+    const admin = session ? await requireAdminUser() : null
+    const decision = decisionLecturaPerfilServidor({
+      sessionUserId: session?.id,
+      requestedUserId: userId,
+      sessionEsAdminVerificado: Boolean(admin && admin.user.id === session?.id),
+    })
+    if (decision === 'denegado') {
+      throw new Error('No autorizado para ver este perfil')
+    }
+    const profile = await getServerProfile(String(userId || '').trim())
+    if (!profile) return null
+    return perfilSinDatosSensiblesDeTerceros(profile, decision)
+  })
 
 type SignInInput = { email: string; password: string }
 
@@ -828,58 +847,50 @@ async function ensureOAuthProfileRow(user: {
     return { needs_onboarding: false }
   }
   const existing = leido.row
+  const ahoraIso = new Date().toISOString()
+  const otras = await otrasCuentasMismoCorreo(admin, email || existing?.correo, user.id)
+  const fuente = elegirFuenteMismoCorreo(otras)
 
-  // No pisar es_pro / is_admin / tipo / oficio de quien ya estaba registrado.
+  // Misma sesión: no pisar oficio. Si el perfil está vacío y el correo ya tenía datos, heredarlos.
   if (existing) {
-    const patch: Record<string, unknown> = {}
-    if (email && !existing.correo) patch.correo = email
-    if ((!existing.nombre || String(existing.nombre).trim().length < 2) && nombre) patch.nombre = nombre
-    if (!existing.avatar_url && avatar) patch.avatar_url = avatar
-    if (!existing.verificado && (user.email_confirmed_at || email)) patch.verificado = true
+    const patch: Record<string, unknown> = fuente
+      ? parcheHerencia(existing, fuente, { email, nombre, avatar })
+      : {}
+    if (!fuente) {
+      if (email && !existing.correo) patch.correo = email
+      if ((!existing.nombre || String(existing.nombre).trim().length < 2) && nombre) patch.nombre = nombre
+      if (!existing.avatar_url && avatar) patch.avatar_url = avatar
+      if (!existing.verificado && (user.email_confirmed_at || email)) patch.verificado = true
+    }
+    if (!existing.codigo_referido) patch.codigo_referido = generarCodigoReferido(user.id)
     if (Object.keys(patch).length) {
       const { error } = await admin.from('perfiles').update(patch).eq('id', user.id)
       if (error) console.warn('ensureOAuthProfileRow:', error.message)
     }
-  } else {
-    const otras = await otrasCuentasMismoCorreo(admin, email, user.id)
-    const yaRegistrado = otras.some((row) => !perfilNecesitaOnboarding(row))
-    // Mismo correo, otro id de Google: no crear un perfil vacío que parezca alta nueva
-    // y no reescribir la fila que ya tenía el oficio.
-    if (!yaRegistrado) {
-      const { error } = await admin.from('perfiles').insert({
-        id: user.id,
-        correo: email || null,
-        nombre,
-        avatar_url: avatar,
-        verificado: true,
-        es_pro: false,
-        is_admin: false,
-        bloqueado: false,
-        fecha_registro: new Date().toISOString(),
-        codigo_referido: generarCodigoReferido(user.id),
-      })
-      if (error) console.warn('ensureOAuthProfileRow:', error.message)
+    const merged = { ...existing, ...patch }
+    return {
+      needs_onboarding: perfilNecesitaOnboarding(merged, { otrasCuentasMismoCorreo: otras }),
     }
   }
 
-  if (existing && !existing.codigo_referido) {
-    await admin.from('perfiles').update({
-      codigo_referido: generarCodigoReferido(user.id),
-    }).eq('id', user.id)
-  }
+  const { fila, needs_onboarding, fuenteId } = construirFilaOAuth({
+    userId: user.id,
+    email,
+    nombreGoogle: nombre,
+    avatarGoogle: avatar,
+    fuente,
+    ahoraIso,
+    codigoReferido: generarCodigoReferido(user.id),
+  })
 
-  const rowParaOnboarding = existing || {
-    id: user.id,
-    correo: email || null,
-    fecha_registro: new Date().toISOString(),
-    tipo_miembro: null,
+  let { error } = await admin.from('perfiles').insert(fila)
+  if (error && fuenteId && /unique|duplicate|correo/i.test(error.message)) {
+    await admin.from('perfiles').update({ correo: null }).eq('id', fuenteId)
+    const retry = await admin.from('perfiles').insert(fila)
+    error = retry.error
   }
-  const otras = await otrasCuentasMismoCorreo(admin, rowParaOnboarding.correo, user.id)
-  return {
-    needs_onboarding: perfilNecesitaOnboarding(rowParaOnboarding, {
-      otrasCuentasMismoCorreo: otras,
-    }),
-  }
+  if (error) console.warn('ensureOAuthProfileRow:', error.message)
+  return { needs_onboarding }
 }
 
 /** Callback OAuth: intercambia code y asegura perfil mínimo. */
@@ -992,7 +1003,7 @@ export const postponeMemberOnboardingFn = createServerFn({ method: 'POST' }).han
     postponed: true,
     until,
     remaining: Math.max(0, 1 - prev),
-    message: 'Puedes completar tu oficio o profesión más tarde. Te lo pediremos de nuevo pronto.',
+    message: 'Puedes seguir en la red. No volveremos a pedirte el oficio al entrar.',
   }
 })
 

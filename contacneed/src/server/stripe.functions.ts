@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { sesionPerteneceAlUsuario } from '../lib/stripe-owner'
 import Stripe from 'stripe'
 import { createSupabaseAdminClient } from '../lib/supabase.server'
 import { getServerUser, requireActiveUser } from '../lib/auth'
@@ -326,7 +327,7 @@ export const confirmStripeSessionFn = createServerFn({ method: 'POST' })
       throw new Error('El pago aún no está confirmado')
     }
 
-    if (session.metadata?.userId && session.metadata.userId !== user.id) {
+    if (!sesionPerteneceAlUsuario(session.metadata?.userId, user.id)) {
       throw new Error('La sesión de pago no pertenece a este usuario')
     }
 
@@ -468,7 +469,7 @@ async function findActiveStripeSubscription(stripe: Stripe, userId: string, emai
       const match = subs.data.find(
         (s) =>
           (s.status === 'active' || s.status === 'past_due' || s.status === 'trialing') &&
-          (s.metadata?.userId === userId || !s.metadata?.userId),
+          sesionPerteneceAlUsuario(s.metadata?.userId, userId),
       )
       if (match) return match
     }

@@ -3,6 +3,14 @@ import { createSupabaseAdminClient } from '../lib/supabase.server'
 import { getServerUser, requireActiveUser } from '../lib/auth'
 import { crearNotificacion } from '../lib/notificaciones'
 import { resolveAvatarUrl } from '../lib/default-avatar'
+import {
+  BUSQUEDA_LIMITE,
+  clausulaIlikePerfiles,
+  consumirRitmo,
+  terminoBusquedaSeguro,
+} from '../lib/busqueda-perfiles'
+import { puedeVerCelularPublico } from '../lib/perfil-acceso'
+import { refPrivadaAutorizada } from '../lib/private-media'
 
 const ONLINE_WINDOW_MS = 5 * 60 * 1000
 
@@ -98,24 +106,25 @@ export const getPublicProfileFn = createServerFn({ method: 'GET' })
       profile.ultima_conexion &&
       Date.now() - new Date(profile.ultima_conexion).getTime() < ONLINE_WINDOW_MS
 
+    const esDueno = Boolean(viewer?.id && viewer.id === id)
     let esContacto = false
     let esFavorito = false
     let solicitudPendiente: 'amistad' | 'servicio' | null = null
-    if (viewer?.id && viewer.id !== userId) {
-      esContacto = await sonContactos(supabase, viewer.id, userId)
+    if (viewer?.id && viewer.id !== id) {
+      esContacto = await sonContactos(supabase, viewer.id, id)
       const [{ data: pending }, { data: fav }] = await Promise.all([
         supabase
           .from('solicitudes_contacto')
           .select('tipo')
           .eq('solicitante_id', viewer.id)
-          .eq('destinatario_id', userId)
+          .eq('destinatario_id', id)
           .eq('estatus', 'pendiente')
           .limit(5),
         supabase
           .from('favoritos_perfil')
           .select('id')
           .eq('usuario_id', viewer.id)
-          .eq('favorito_id', userId)
+          .eq('favorito_id', id)
           .maybeSingle(),
       ])
       if (pending?.some((p) => p.tipo === 'servicio')) solicitudPendiente = 'servicio'
@@ -137,7 +146,7 @@ export const getPublicProfileFn = createServerFn({ method: 'GET' })
         verificado: Boolean(profile.verificado),
         es_fundador: Boolean(profile.es_fundador),
         tipo_miembro: profile.tipo_miembro,
-        celular: profile.celular,
+        celular: puedeVerCelularPublico({ esDueno, esContacto }) ? profile.celular : null,
         online,
         ultima_conexion: profile.ultima_conexion,
         calificacion_promedio: profile.calificacion_promedio,
@@ -242,20 +251,24 @@ export const listMisFavoritosFn = createServerFn({ method: 'GET' }).handler(asyn
 export const searchProfilesFn = createServerFn({ method: 'GET' })
   .inputValidator((d: { query: string; estado?: string }) => d)
   .handler(async ({ data }) => {
-    const q = data.query.trim().toLowerCase()
-    if (q.length < 2) return { profiles: [] as const }
+    const termino = terminoBusquedaSeguro(data.query)
+    if (!termino) return { profiles: [] as const }
+
+    const viewer = await getServerUser()
+    if (!consumirRitmo(`buscar:${viewer?.id || 'anon'}`, 20, 60_000)) {
+      return { profiles: [] as const }
+    }
 
     const supabase = createSupabaseAdminClient()
-    // Evita filtros .or(ilike) frágiles de PostgREST (espacios/caracteres) que
-    // pueden colgar o fallar la búsqueda y “atorar” el buscador en el cliente.
     let query = supabase
       .from('perfiles')
       .select(
         'id, nombre, estado, municipio, habilidad_empirica, descripcion_profesion, avatar_url, es_pro, verificado, tipo_miembro, ultima_conexion',
       )
       .eq('bloqueado', false)
+      .or(clausulaIlikePerfiles(termino))
       .order('nombre', { ascending: true })
-      .limit(400)
+      .limit(BUSQUEDA_LIMITE)
 
     const estado = data.estado?.trim()
     if (estado) query = query.eq('estado', estado)
@@ -264,21 +277,6 @@ export const searchProfilesFn = createServerFn({ method: 'GET' })
     if (error) throw new Error(error.message)
 
     const profiles = (rows ?? [])
-      .filter((row) => {
-        const haystack = [
-          row.nombre,
-          row.habilidad_empirica,
-          row.descripcion_profesion,
-          row.estado,
-          row.municipio,
-          row.tipo_miembro,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-        return haystack.includes(q)
-      })
-      .slice(0, 24)
       .map((row) => ({
         id: row.id,
         nombre: row.nombre ?? 'Profesional',
@@ -424,6 +422,9 @@ export const sendMessageFn = createServerFn({ method: 'POST' })
     }
 
     if (adjuntoUrl) {
+      if (!refPrivadaAutorizada(adjuntoUrl, user.id, 'chat', data.destinatarioId)) {
+        throw new Error('El adjunto debe vivir en almacenamiento privado de esta conversación.')
+      }
       payload.url_adjunto = adjuntoUrl
       payload.tipo_mime = data.adjunto?.mimeType?.trim() || null
       payload.nombre_archivo = data.adjunto?.fileName?.trim() || null

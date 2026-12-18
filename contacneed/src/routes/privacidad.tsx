@@ -25,7 +25,7 @@ function PrivacidadPage() {
           <p className="mt-1 text-sm text-purple-200/70">
             ContacNeed · https://contacneed.com
           </p>
-          <p className="mt-1 text-sm text-purple-200/70">Última actualización: 21 de octubre de 2026</p>
+          <p className="mt-1 text-sm text-purple-200/70">Última actualización: 18 de diciembre de 2026</p>
         </div>
 
         <div className="space-y-6 text-sm leading-relaxed text-purple-100/90">
@@ -59,8 +59,8 @@ function PrivacidadPage() {
             </p>
             <p>
               Contacto de privacidad y solicitudes de derechos:{' '}
-              <a href="mailto:noreply@contacneed.com" className="text-amber-300 hover:underline">
-                noreply@contacneed.com
+              <a href="mailto:jfcovaoso@gmail.com" className="text-amber-300 hover:underline">
+                jfcovaoso@gmail.com
               </a>
               .
             </p>
@@ -128,7 +128,38 @@ function PrivacidadPage() {
               tarjeta; esos datos quedan en el procesador de pagos.
             </p>
 
-            <h3 className="font-semibold text-white">2.5 Datos técnicos y de uso</h3>
+            <h3 className="font-semibold text-white">2.5 Expediente clínico, CURP y audios</h3>
+            <p>
+              Si usas el expediente clínico, podemos tratar datos de salud del consultorio que operas:
+              historia clínica, notas de evolución, CURP del paciente, datos del profesional responsable
+              y grabaciones de audio de la consulta. Esos audios y documentos del expediente no se
+              publican en el preset abierto de archivos de la red. Se guardan en almacenamiento privado
+              y solo se abren con un enlace firmado de corta duración para la persona autorizada.
+            </p>
+            <p>
+              El expediente <strong className="text-white">no atiende urgencias</strong> y{' '}
+              <strong className="text-white">no sustituye</strong> una consulta médica o psicológica
+              profesional.
+            </p>
+
+            <h3 className="font-semibold text-white">2.6 Tu Contador Privado</h3>
+            <p>
+              Si activas Tu Contador Privado, guardamos los ingresos, egresos, categorías, comprobantes
+              y checklist que tú captures para tu oficio o PyME. Esa información es de tu cuenta y no
+              se muestra en la pizarra pública. Vida Diaria no duplica estos movimientos: el dinero
+              vive solo en el Contador.
+            </p>
+
+            <h3 className="font-semibold text-white">2.7 Vida Diaria</h3>
+            <p>
+              Vida Diaria, dentro de ContacNeed, reúne avisos, hábitos de bienestar, acceso a mensajes
+              y citas, y un puente hacia el Contador. Los hábitos que marques en «Hoy» pueden quedar
+              solo en tu dispositivo. El enlace a Copiloto Vida abre otra aplicación y otra cuenta:
+              ContacNeed no copia tu expediente, tus audios ni tu contador hacia allá. Si la usas,
+              conserva tu propio respaldo.
+            </p>
+
+            <h3 className="font-semibold text-white">2.8 Datos técnicos y de uso</h3>
             <ul className="list-disc space-y-1 pl-5">
               <li>Dirección IP, tipo de navegador o dispositivo, sistema operativo y fechas de acceso.</li>
               <li>Páginas visitadas dentro de ContacNeed y eventos básicos de uso del servicio.</li>
@@ -148,6 +179,7 @@ function PrivacidadPage() {
               <li>Permitir el inicio de sesión con correo o con Google.</li>
               <li>Mostrar tu perfil, oficio/profesión y contenido a otros miembros según la configuración del servicio.</li>
               <li>Operar funciones sociales: feed, comentarios, mensajes, avisos, búsqueda de personas y referidos.</li>
+              <li>Operar el expediente clínico, Tu Contador Privado y la vista de Vida Diaria para quien los active.</li>
               <li>
                 Enviar correos transaccionales: confirmación de cuenta, recuperación de contraseña,
                 avisos de privilegios o notificaciones del servicio.
@@ -259,8 +291,8 @@ function PrivacidadPage() {
             </ul>
             <p>
               Para ejercer estos derechos, escribe a{' '}
-              <a href="mailto:noreply@contacneed.com" className="text-amber-300 hover:underline">
-                noreply@contacneed.com
+              <a href="mailto:jfcovaoso@gmail.com" className="text-amber-300 hover:underline">
+                jfcovaoso@gmail.com
               </a>{' '}
               indicando el correo de tu cuenta ContacNeed. También puedes actualizar gran parte de
               tu perfil desde la propia plataforma. Podemos pedirte verificar tu identidad antes de
@@ -330,8 +362,8 @@ function PrivacidadPage() {
               </a>
               <br />
               Privacidad y derechos:{' '}
-              <a href="mailto:noreply@contacneed.com" className="text-amber-300 hover:underline">
-                noreply@contacneed.com
+              <a href="mailto:jfcovaoso@gmail.com" className="text-amber-300 hover:underline">
+                jfcovaoso@gmail.com
               </a>
               <br />
               Política de privacidad:{' '}

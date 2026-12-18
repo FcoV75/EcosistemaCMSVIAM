@@ -231,25 +231,32 @@ export function MemberOnboardingModal({
         )}
 
         {canPostpone && (
-          <button
-            type="button"
-            disabled={loading}
-            onClick={async () => {
-              setLoading(true)
-              setError(null)
-              try {
-                await postponeMemberOnboardingFn()
-                onPostponed()
-              } catch (err) {
-                setError(err instanceof Error ? err.message : 'No se pudo posponer')
-              } finally {
-                setLoading(false)
-              }
-            }}
-            className="mt-3 w-full text-center text-xs font-semibold text-purple-300/70 hover:text-amber-200"
-          >
-            {forced ? 'Más tarde (1–2 veces)' : 'Cerrar por ahora'}
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={async () => {
+                setLoading(true)
+                setError(null)
+                try {
+                  await postponeMemberOnboardingFn()
+                  onPostponed()
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'No se pudo posponer')
+                } finally {
+                  setLoading(false)
+                }
+              }}
+              className="mt-3 w-full text-center text-xs font-semibold text-purple-300/70 hover:text-amber-200"
+            >
+              {forced ? 'Más tarde' : 'Cerrar por ahora'}
+            </button>
+            {forced && (
+              <p className="mt-1 text-center text-[11px] text-purple-300/60">
+                Si lo dejas para después, no volveremos a pedirte el oficio al entrar.
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>
