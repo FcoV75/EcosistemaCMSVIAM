@@ -758,7 +758,7 @@ export async function sondearTrabajo(meta, {
     const seg = Math.round((ahora() - inicio) / 1000);
     if (alProgreso) alProgreso(data, seg);
     if (data?.estado === 'listo') return data;
-    if (data?.estado === 'fallo') throw new Error(data.error || 'La IA privada no completó el trabajo.');
+    if (data?.estado === 'fallo') throw new Error(mensajeErrorEstudio(data.error || 'La IA privada no completó el trabajo.', meta));
   }
   throw new Error('La IA privada tardó demasiado. Puedes volver a intentarlo.');
 }
@@ -977,7 +977,7 @@ async function pedirFuncion(funcion, body) {
   if (!respuesta.ok || data.error) {
     if (data.error) throw new Error(data.error);
     if (respuesta.status === 404 || respuesta.status === 405 || respuesta.status === 501) {
-      throw new Error('No está la función del servidor. Publica el sitio con las funciones del Estudio o ábrelo donde Netlify las sirve.');
+      throw new Error('No está la función del servidor. Publica el sitio con las funciones del Estudio e inténtalo de nuevo.');
     }
     throw new Error('La función del Estudio no respondió con un resultado. Vuelve a intentar en un momento.');
   }
@@ -998,11 +998,44 @@ async function leerDiagnostico() {
   }
 }
 
+const RUIDO_TECNICO = /pytorch|untyped\s*storage|typedstorage|traceback|tqdm|\d{1,3}%\||unknown format|userwarning|futurewarning|deprecationwarning|runtimeerror|cuda (?:error|out of memory)|site-packages|file\s+"[^"]+\.py"|stack trace|errno\s*\d+|libsndfile|soundfile|wave\.error|\bffmpeg\b|\blibrosa\b|exception:|IA_PRIVADA_|Netlify/i;
+
+export function textoNotaEstudio(diag, clase) {
+  if (!diag) return '';
+  const info = diag.clases?.[clase];
+  if (diag.clave !== false && info?.lista !== false) return '';
+  const mensaje = String(info?.mensaje || diag.mensaje || '').trim();
+  if (!mensaje || /IA_PRIVADA_|Netlify/i.test(mensaje)) {
+    if (diag.clave === false) return 'El estudio no puede usar la IA en este momento. Inténtalo más tarde.';
+    return 'El servicio no está disponible ahora. Inténtalo más tarde.';
+  }
+  return mensaje;
+}
+
+export function mensajeErrorEstudio(texto, capacidad = {}) {
+  const crudo = String(texto || '').trim();
+  const ruta = String(capacidad.ruta || capacidad.id || '');
+  if (!crudo) return 'No se pudo completar el trabajo. Vuelve a intentar.';
+  if (/unknown format/i.test(crudo) || RUIDO_TECNICO.test(crudo)) {
+    if (ruta === 'avatar' || capacidad.id === 'avatar') {
+      return 'No pude crear el avatar con ese archivo. Usa una foto frontal clara, con el rostro bien visible, y vuelve a intentar.';
+    }
+    if (ruta === 'partituras' || capacidad.id === 'partituras') {
+      return 'No pude leer ese audio. Usa un WAV estándar o un MP3 y vuelve a intentar.';
+    }
+    if (ruta === 'transcribir' || ruta === 'voz' || ruta === 'mezcla') {
+      return 'No pude usar ese audio. Prueba con un WAV o un MP3 y vuelve a intentar.';
+    }
+    return 'No se pudo completar el trabajo. Revisa los archivos e inténtalo de nuevo.';
+  }
+  return crudo;
+}
+
 function pintarNota(doc, tabId, diag, clase) {
   const nota = doc.getElementById(`nota-${tabId}`);
   if (!nota) return;
   const info = diag?.clases?.[clase];
-  nota.textContent = info?.mensaje || '';
+  nota.textContent = textoNotaEstudio(diag, clase);
   const fallo = !!(diag && (diag.clave === false || info?.lista === false));
   nota.classList.toggle('error', fallo);
 }
@@ -1143,7 +1176,7 @@ async function generarDesdePanel(cap, doc) {
     if (cap.reanudar) olvidarDirector(cap);
     if (status) status.textContent = cierre;
   } catch (err) {
-    const mensaje = err?.message || 'La IA privada no respondió.';
+    const mensaje = mensajeErrorEstudio(err?.message || 'La IA privada no respondió.', cap);
     if (status) status.textContent = mensaje;
     const conservar = /tardó demasiado|despertando|cancelada/i.test(mensaje);
     if (cap.reanudar && !conservar) olvidarDirector(cap);
@@ -1175,7 +1208,7 @@ async function reanudarDirector(cap, doc) {
     olvidarDirector(cap);
     if (status) status.textContent = 'La pieza del director está lista.';
   } catch (err) {
-    if (status) status.textContent = err?.message || 'No se pudo reanudar.';
+    if (status) status.textContent = mensajeErrorEstudio(err?.message || 'No se pudo reanudar.', cap);
   }
 }
 
@@ -1317,6 +1350,8 @@ if (typeof globalThis !== 'undefined') {
     pintarEtapas,
     pintarResultado,
     describirEtapas,
+    textoNotaEstudio,
+    mensajeErrorEstudio,
     archivoABase64,
     cuerpoCliente,
     htmlEntrega,

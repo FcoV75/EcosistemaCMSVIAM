@@ -78,15 +78,12 @@ export function diagnosticoIa(env = process.env) {
   for (const clase of Object.keys(ENV_POR_CLASE)) {
     const origen = origenClaseIa(clase, env);
     const lista = origen !== 'invalida';
-    const variable = ENV_POR_CLASE[clase];
     const nombre = NOMBRE_CLASE[clase] || clase;
     let mensaje = '';
     if (!clavePresente) {
-      mensaje = 'Falta IA_PRIVADA_CLAVE en Netlify. Sin esa clave el servidor no llama a la IA privada. La clave no se escribe en el navegador.';
+      mensaje = 'El estudio no puede usar la IA en este momento. Inténtalo más tarde.';
     } else if (!lista) {
-      mensaje = `La dirección de ${nombre} no es válida. Revisa ${variable} en Netlify: https, sin usuario y sin la clave en la URL.`;
-    } else if (origen === 'defecto') {
-      mensaje = `Aún no está ${variable} en Netlify. Se usa el servicio publicado de ${nombre}. Si no responde, puede estar despertando.`;
+      mensaje = `El servicio de ${nombre} no está disponible ahora. Inténtalo más tarde.`;
     }
     clases[clase] = { lista, origen, mensaje };
   }
@@ -136,17 +133,74 @@ function limpiar(texto, env = process.env) {
   return out.replace(/\s+/g, ' ').slice(0, 220);
 }
 
-export function mensajeIaClaro(status, data, clase) {
-  const motivo = limpiar(data?.motivo || data?.error || '');
-  const nombre = NOMBRE_CLASE[clase] || clase || 'estudio';
-  if (!clave()) return 'La IA privada no tiene clave en este sitio. No se pudo llamar al estudio.';
-  if (status === 401) return 'La IA privada rechazó la clave del servidor.';
-  if (status === 404) return `La IA privada (${nombre}) no está desplegada o no responde.`;
-  if (status === 502 || status === 503 || status === 504 || status === 0) {
-    return `La IA privada (${nombre}) se está despertando o todavía no responde. Espera un momento y vuelve a intentar.`;
+function recogerMotivo(data) {
+  return String(data?.motivo || data?.error || '');
+}
+
+function esRuidoTecnico(texto) {
+  const t = String(texto || '');
+  if (!t.trim()) return false;
+  return /pytorch|untyped\s*storage|typedstorage|traceback|tqdm|\d{1,3}%\||unknown format|userwarning|futurewarning|deprecationwarning|runtimeerror|cuda (?:error|out of memory)|site-packages|file\s+"[^"]+\.py"|stack trace|errno\s*\d+|libsndfile|soundfile|wave\.error|\bffmpeg\b|\blibrosa\b|exception:|oserror|valueerror|typeerror|IA_PRIVADA_|Netlify/i.test(t);
+}
+
+function mensajeFalloArchivo(ruta, clase) {
+  if (ruta === 'avatar') {
+    return 'No pude crear el avatar con ese archivo. Usa una foto frontal clara, con el rostro bien visible, y vuelve a intentar.';
   }
-  if (motivo) return `La IA privada respondió: ${motivo}`;
-  return `La IA privada (${nombre}) no pudo completar el trabajo.`;
+  if (ruta === 'partituras') {
+    return 'No pude leer ese audio. Usa un WAV estándar o un MP3 y vuelve a intentar.';
+  }
+  if (ruta === 'transcribir' || ruta === 'mezcla' || ruta === 'voz') {
+    return 'No pude usar ese audio. Prueba con un WAV o un MP3 y vuelve a intentar.';
+  }
+  if (ruta === 'imagen') {
+    return 'No pude generar la imagen. Revisa la descripción y vuelve a intentar.';
+  }
+  if (clase === 'director' || ruta === 'director') {
+    return 'No pude armar la pieza. Revisa el tema y las fotos, y vuelve a intentar.';
+  }
+  const nombre = NOMBRE_CLASE[clase] || clase || 'estudio';
+  return `El servicio de ${nombre} no pudo completar el trabajo. Vuelve a intentar en un momento.`;
+}
+
+function motivoParaUsuario(motivoCrudo, ruta, clase, env = process.env) {
+  const original = String(motivoCrudo || '');
+  const limpio = limpiar(original, env);
+  if (!original.trim() && !limpio) return '';
+  if (/unknown format/i.test(original) || /unknown format/i.test(limpio)) {
+    if (ruta === 'avatar') {
+      return 'No pude usar esa imagen o ese video. Usa una foto frontal clara o un MP4 y vuelve a intentar.';
+    }
+    return 'No pude leer ese audio. Usa un WAV estándar o un MP3 y vuelve a intentar.';
+  }
+  if (ruta === 'avatar' && /face|rostro|landmark|no face|mediapipe|imagen|photo|foto|video/i.test(original)) {
+    return 'No pude usar esa imagen. Sube una foto frontal clara, con el rostro bien visible.';
+  }
+  if ((ruta === 'partituras' || ruta === 'transcribir' || ruta === 'mezcla')
+    && /audio|wav|mp3|formato|decode|corrupt/i.test(original)
+    && esRuidoTecnico(original)) {
+    return ruta === 'partituras'
+      ? 'No pude leer ese audio. Usa un WAV estándar o un MP3 y vuelve a intentar.'
+      : 'No pude usar ese audio. Prueba con un WAV o un MP3 y vuelve a intentar.';
+  }
+  if (esRuidoTecnico(original) || esRuidoTecnico(limpio)) {
+    return mensajeFalloArchivo(ruta, clase);
+  }
+  return limpio;
+}
+
+export function mensajeIaClaro(status, data, clase, ruta = '') {
+  const nombre = NOMBRE_CLASE[clase] || clase || 'estudio';
+  if (!clave()) return 'El estudio no puede usar la IA en este momento. Inténtalo más tarde.';
+  if (status === 401) return 'El estudio no pudo autenticarse con la IA. Inténtalo más tarde.';
+  if (status === 404) return `El servicio de ${nombre} no está disponible ahora. Inténtalo más tarde.`;
+  if (status === 502 || status === 503 || status === 504 || status === 0) {
+    return `El servicio de ${nombre} se está despertando o todavía no responde. Espera un momento y vuelve a intentar.`;
+  }
+  const crudo = recogerMotivo(data);
+  const amable = motivoParaUsuario(crudo, ruta, clase);
+  if (amable) return amable;
+  return `El servicio de ${nombre} no pudo completar el trabajo. Vuelve a intentar.`;
 }
 
 function recortarB64(valor) {
@@ -482,7 +536,7 @@ async function adjuntarImagen(entrega, data, trabajoId) {
 export async function iniciarTrabajoIa(ruta, body, { fetchImpl = globalThis.fetch, env = process.env, ahoraMs = Date.now() } = {}) {
   const spec = RUTAS_IA[ruta];
   if (!spec) return { ok: false, status: 400, error: 'Ruta de la IA privada desconocida.' };
-  if (!clave(env)) return { ok: false, status: 503, error: mensajeIaClaro(0, {}, spec.clase) };
+  if (!clave(env)) return { ok: false, status: 503, error: mensajeIaClaro(0, {}, spec.clase, spec.ruta) };
   const cuerpo = cuerpoPuerta(ruta, body);
   if (!cuerpo) return { ok: false, status: 400, error: 'No se pudo armar el pedido.' };
   if (cuerpo.error) return { ok: false, status: 400, error: cuerpo.error };
@@ -508,11 +562,11 @@ export async function iniciarTrabajoIa(ruta, body, { fetchImpl = globalThis.fetc
     data = await r.json().catch(() => ({}));
   } catch (err) {
     console.warn('[ia-puerta] arranque', spec.ruta, err?.name || 'error');
-    return { ok: false, status: 502, error: mensajeIaClaro(0, {}, spec.clase) };
+    return { ok: false, status: 502, error: mensajeIaClaro(0, {}, spec.clase, spec.ruta) };
   }
   console.log(`[ia-puerta] ${spec.ruta} status=${status} estado=${data.estado || '-'}`);
   if (!data.trabajo_id || data.estado === 'fallo' || data.ok === false) {
-    return { ok: false, status: status || 502, error: mensajeIaClaro(status, data, spec.clase) };
+    return { ok: false, status: status || 502, error: mensajeIaClaro(status, data, spec.clase, spec.ruta) };
   }
   if (!trabajoIaValido(data.trabajo_id)) {
     return { ok: false, status: 502, error: 'La IA privada devolvió un identificador que no se puede consultar.' };
@@ -561,30 +615,30 @@ export async function consultarTrabajoIa({
   } catch (err) {
     console.warn('[ia-puerta] consulta', ruta, err?.name || 'error');
     if (edad >= spec.topeMs) {
-      return { ok: true, estado: 'fallo', error: mensajeIaClaro(0, {}, clase) };
+      return { ok: true, estado: 'fallo', error: mensajeIaClaro(0, {}, clase, ruta) };
     }
     return {
       ok: true,
       estado: 'en_proceso',
       trabajo_id: trabajoId,
       despertando: true,
-      aviso: mensajeIaClaro(0, {}, clase),
+      aviso: mensajeIaClaro(0, {}, clase, ruta),
     };
   }
   if (status === 502 || status === 503 || status === 504) {
     if (edad >= spec.topeMs) {
-      return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase) };
+      return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase, ruta) };
     }
     return {
       ok: true,
       estado: 'en_proceso',
       trabajo_id: trabajoId,
       despertando: true,
-      aviso: mensajeIaClaro(status, data, clase),
+      aviso: mensajeIaClaro(status, data, clase, ruta),
     };
   }
   if (status !== 200) {
-    return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase) };
+    return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase, ruta) };
   }
   if (data.estado === 'en_proceso') {
     return {
@@ -598,7 +652,7 @@ export async function consultarTrabajoIa({
     };
   }
   if (data.estado !== 'listo') {
-    return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase) };
+    return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase, ruta) };
   }
   const entrega = sinMediosGrandes(data);
   entrega.estado = 'listo';

@@ -71,14 +71,19 @@ try {
   assert.equal(director.personajes[0].nombre, 'Ana');
   assert.equal(cuerpoPuerta('director', { tema: 'x', tipo: 'anuncio', duracion_s: 10, formato: '9:16' }).error.includes('30'), true);
 
-  assert.match(mensajeIaClaro(0, {}, 'director'), /no tiene clave/);
+  assert.match(mensajeIaClaro(0, {}, 'director'), /no puede usar la IA|inténtalo más tarde/i);
 
   const cuota = await enforceRateLimit({ sub: 'user-1', tier: 'free' }, 'estudio_ia_director');
   assert.equal(cuota.ok, false);
   assert.match(cuota.error, /Premium/);
 
   process.env.IA_PRIVADA_CLAVE = 'CLAVE!SECRETA!NO!LOG';
-  assert.match(mensajeIaClaro(404, {}, 'voz'), /no está desplegada/);
+  assert.match(mensajeIaClaro(404, {}, 'voz'), /no está disponible/);
+  assert.match(mensajeIaClaro(200, {
+    motivo: 'Traceback (most recent call last):\n  File "/usr/lib/python3.11/site-packages/torch/storage.py"\nUntypedStorage 100%|██████████| 8/8',
+  }, 'voz', 'avatar'), /foto frontal clara/);
+  assert.match(mensajeIaClaro(200, { motivo: 'unknown format: 65534' }, 'musica', 'partituras'), /WAV estándar o un MP3/);
+  assert.equal(mensajeIaClaro(200, { motivo: 'modelo apagado' }, 'voz', 'voz'), 'modelo apagado');
   let visto = null;
   globalThis.fetch = async (url, opts = {}) => {
     visto = { url: String(url), auth: opts.headers.Authorization, body: JSON.parse(opts.body) };
@@ -125,6 +130,22 @@ try {
   assert.equal(fallo.estado, 'fallo');
   assert.match(fallo.error, /modelo apagado/);
   assert.equal(fallo.error.includes('CLAVE!SECRETA'), false);
+
+  globalThis.fetch = async () => json({
+    estado: 'fallo',
+    motivo: 'UserWarning: TypedStorage is deprecated. Use UntypedStorage. 0%| | 0/4 [00:00<?, ?it/s]',
+    ok: false,
+  });
+  const falloTecnico = await consultarTrabajoIa({
+    clase: 'voz',
+    ruta: 'voz',
+    trabajoId: arranque.trabajo_id,
+    iniciadoEn: arranque.iniciado_en,
+    sello: arranque.sello,
+  });
+  assert.equal(falloTecnico.estado, 'fallo');
+  assert.equal(/UntypedStorage|0%\|/.test(falloTecnico.error), false);
+  assert.match(falloTecnico.error, /WAV o un MP3|no pudo completar|Vuelve a intentar/i);
 
   globalThis.fetch = async () => json({ ok: true, trabajo_id: 'avatar1', estado: 'en_proceso' });
   const avatar = await iniciarTrabajoIa('avatar', {
