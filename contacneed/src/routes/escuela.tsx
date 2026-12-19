@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, Outlet, createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 import { BookOpen, CalendarClock, CheckCircle2, Lock } from 'lucide-react'
 import { AccionesEscuela } from '../components/AccionesEscuela'
@@ -15,10 +15,15 @@ export const Route = createFileRoute('/escuela')({
 })
 
 function EscuelaPage() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const isChildRoute = pathname !== '/escuela' && pathname.startsWith('/escuela/')
   const [selectedState, setSelectedState] = useState<MexicoState | ''>(DEFAULT_BROWSE_FILTER)
   const [showStripeModal, setShowStripeModal] = useState(false)
   const data = Route.useLoaderData()
   const misCursos = data.cursos.filter((curso) => data.misSlugs.includes(curso.slug))
+
+  // Hooks deben correr siempre: si se hace return antes, React rompe al abrir el curso.
+  if (isChildRoute) return <Outlet />
 
   return (
     <AppShell

@@ -46,6 +46,14 @@ import leccionesCodigo from '../../content/cursos/el-codigo-de-la-realidad/index
 import diapositivasCodigo from '../../content/cursos/el-codigo-de-la-realidad/diapositivas.html?raw'
 import slidesCodigo from '../../content/cursos/el-codigo-de-la-realidad/slides.js?raw'
 import guiaCodigo from '../../content/cursos/el-codigo-de-la-realidad/guia-docente.md?raw'
+import leccionesSintoniza from '../../content/cursos/la-sintonizacion-que-permite/index.html?raw'
+import diapositivasSintoniza from '../../content/cursos/la-sintonizacion-que-permite/diapositivas.html?raw'
+import slidesSintoniza from '../../content/cursos/la-sintonizacion-que-permite/slides.js?raw'
+import guiaSintoniza from '../../content/cursos/la-sintonizacion-que-permite/guia-docente.md?raw'
+import leccionesMensaje from '../../content/cursos/el-mensaje-que-no-se-repite/index.html?raw'
+import diapositivasMensaje from '../../content/cursos/el-mensaje-que-no-se-repite/diapositivas.html?raw'
+import slidesMensaje from '../../content/cursos/el-mensaje-que-no-se-repite/slides.js?raw'
+import guiaMensaje from '../../content/cursos/el-mensaje-que-no-se-repite/guia-docente.md?raw'
 
 export const CURSOS_BUNDLED: Record<
   string,
@@ -134,5 +142,19 @@ export const CURSOS_BUNDLED: Record<
     slides: slidesCodigo,
     guia: guiaCodigo,
     zipPublicUrl: '/cursos-assets/el-codigo-de-la-realidad/paquete-recuperacion-codigo-r5w8n3k7.zip',
+  },
+  'la-sintonizacion-que-permite': {
+    lecciones: leccionesSintoniza,
+    diapositivas: diapositivasSintoniza,
+    slides: slidesSintoniza,
+    guia: guiaSintoniza,
+    zipPublicUrl: '/cursos-assets/la-sintonizacion-que-permite/paquete-recuperacion-sintoniza-b7n4k2w8.zip',
+  },
+  'el-mensaje-que-no-se-repite': {
+    lecciones: leccionesMensaje,
+    diapositivas: diapositivasMensaje,
+    slides: slidesMensaje,
+    guia: guiaMensaje,
+    zipPublicUrl: '/cursos-assets/el-mensaje-que-no-se-repite/paquete-recuperacion-mensaje-j3p8t5q1.zip',
   },
 }

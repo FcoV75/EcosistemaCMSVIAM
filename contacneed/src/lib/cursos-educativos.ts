@@ -169,6 +169,30 @@ export const CURSOS_EDUCATIVOS: CursoEducativo[] = [
     portada: '/cursos-assets/el-codigo-de-la-realidad/01-portada-codigo.jpg',
   },
   {
+    slug: 'la-sintonizacion-que-permite',
+    titulo: 'La sintonización que permite',
+    estado: 'dado',
+    resumen:
+      'Ocho etapas para sintonizar sin forzar: vibración y resonancia, el método de Itzhak Bentov —quietud de dos minutos, permiso resonante y acción sin resistencia—, coherencia, cuerpo-antena y el experimento de siete días.',
+    etapas: 8,
+    modalidad: 'Zoom y presencial',
+    fechaDado: '2026-12-19',
+    cuotaImparticion: 'Cuota de impartición en vivo (Zoom o presencial), a convenir con el docente.',
+    portada: '/cursos-assets/la-sintonizacion-que-permite/01-portada-sintonizacion.jpg',
+  },
+  {
+    slug: 'el-mensaje-que-no-se-repite',
+    titulo: 'El mensaje que no se repite',
+    estado: 'dado',
+    resumen:
+      'Ocho etapas para reconocer sincronicidades según Carl Jung: mente-antena, ventanas de oportunidad, percepción selectiva, sombra, Libro Rojo, método nocturno, Unus Mundus y las cuatro señales con libre albedrío.',
+    etapas: 8,
+    modalidad: 'Zoom y presencial',
+    fechaDado: '2026-12-19',
+    cuotaImparticion: 'Cuota de impartición en vivo (Zoom o presencial), a convenir con el docente.',
+    portada: '/cursos-assets/el-mensaje-que-no-se-repite/01-portada-mensaje.jpg',
+  },
+  {
     slug: 'proximo-itinerario',
     titulo: 'Próximo itinerario',
     estado: 'programado',
