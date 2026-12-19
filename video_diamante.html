@@ -350,7 +350,9 @@
         .estudio-ia-pieza h3 { margin: 0 0 6px; color: #D4AF37; font-size: 1rem; }
         .estudio-ia-meta { font-size: 0.85rem; color: #E8DDB5; margin: 6px 0; line-height: 1.45; }
         .estudio-ia-rango { width: 100%; accent-color: #D4AF37; margin-top: 6px; }
-        .estudio-ia-duracion-lectura { font-size: 0.85rem; color: #E8DDB5; margin: 6px 0 0; }
+        .estudio-ia-duracion-lectura,
+        .estudio-ia-rango-lectura { font-size: 0.85rem; color: #E8DDB5; margin: 6px 0 0; }
+        .estudio-ia-aviso-audio { font-size: 0.85rem; color: #E8DDB5; margin: 0 0 12px; line-height: 1.45; }
         a.estudio-ia-descarga,
         button.estudio-ia-descarga { text-decoration: none; background: #1E90FF; }
         @media (max-width: 700px) {
@@ -709,6 +711,14 @@
                                 <option value="mujer-serena">Mujer serena narrativa (contralto serena)</option>
                                 <option value="mujer-joven">Mujer joven luminosa (soprano ligera)</option>
                             </optgroup>
+                            <optgroup label="Infantil">
+                                <option value="nino">Niño (voz infantil masculina natural)</option>
+                                <option value="nina">Niña (voz infantil femenina natural)</option>
+                            </optgroup>
+                            <optgroup label="Adulto mayor">
+                                <option value="anciano">Anciano (voz masculina mayor cálida y pausada)</option>
+                                <option value="anciana">Anciana (voz femenina mayor dulce y serena)</option>
+                            </optgroup>
                         </select>
                     </div>
                     <div class="grupo-control">
@@ -861,6 +871,14 @@
                                     <option value="mujer-serena">Mujer serena narrativa (contralto serena)</option>
                                     <option value="mujer-joven">Mujer joven luminosa (soprano ligera)</option>
                                 </optgroup>
+                                <optgroup label="Infantil">
+                                    <option value="nino">Niño (voz infantil masculina natural)</option>
+                                    <option value="nina">Niña (voz infantil femenina natural)</option>
+                                </optgroup>
+                                <optgroup label="Adulto mayor">
+                                    <option value="anciano">Anciano (voz masculina mayor cálida y pausada)</option>
+                                    <option value="anciana">Anciana (voz femenina mayor dulce y serena)</option>
+                                </optgroup>
                             </select>
                         </div>
                         <div class="grupo-control">
@@ -874,6 +892,26 @@
                                 <option value="serio">Serio / profesional</option>
                                 <option value="emotivo">Emotivo</option>
                             </select>
+                        </div>
+                    </div>
+                    <div id="alldiamante-avatar-tts" class="grupo-control" style="display:none;">
+                        <label for="alldiamante-voz-velocidad">Velocidad</label>
+                        <input type="range" id="alldiamante-voz-velocidad" class="estudio-ia-rango" min="0.75" max="1.35" step="0.05" value="1">
+                        <p id="lectura-alldiamante-voz-velocidad" class="estudio-ia-rango-lectura">1.00× · ritmo natural</p>
+                    </div>
+                    <div id="alldiamante-avatar-cara" style="display:none;margin-top:12px;">
+                        <p id="alldiamante-avatar-audio-aviso" class="estudio-ia-aviso-audio">Si no subes un audio propio, el avatar habla con la voz, la emoción y la velocidad que elijas.</p>
+                        <div class="fila-dos">
+                            <div class="grupo-control">
+                                <label for="alldiamante-expresividad">Expresividad facial</label>
+                                <input type="range" id="alldiamante-expresividad" class="estudio-ia-rango" min="0" max="1" step="0.05" value="0.85">
+                                <p id="lectura-alldiamante-expresividad" class="estudio-ia-rango-lectura">0.85 · natural</p>
+                            </div>
+                            <div class="grupo-control">
+                                <label for="alldiamante-movimiento-cabeza">Movimiento de cabeza</label>
+                                <input type="range" id="alldiamante-movimiento-cabeza" class="estudio-ia-rango" min="0" max="1" step="0.05" value="0.7">
+                                <p id="lectura-alldiamante-movimiento-cabeza" class="estudio-ia-rango-lectura">0.70 · natural</p>
+                            </div>
                         </div>
                     </div>
                     <label class="chk-movimiento"><input type="checkbox" id="alldiamante-clonar"> Clonar una voz de referencia (solo la tuya, o con permiso de quien habla)</label>

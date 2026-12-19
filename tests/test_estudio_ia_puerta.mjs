@@ -75,6 +75,10 @@ try {
   assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'hombre' }).voz, 'hombre-grave');
   assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'femenina' }).voz, 'mujer-calida');
   assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'voz-inventada' }).voz, 'mujer-calida');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'niño' }).voz, 'nino');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'niña' }).voz, 'nina');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'abuelo' }).voz, 'anciano');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'mayor-mujer' }).voz, 'anciana');
   assert.equal(cuerpoPuerta('voz', { texto: 'Hola', emocion: 'cálido' }).emocion, 'calido');
   assert.equal(cuerpoPuerta('voz', { texto: 'Hola', emocion: 'alegre' }).emocion, 'entusiasta');
   assert.equal(cuerpoPuerta('voz', { texto: 'Hola', emocion: 'desconocida' }).emocion, 'neutral');
@@ -90,7 +94,40 @@ try {
   assert.equal(avatarVoz.voz, 'mujer-serena');
   assert.equal(avatarVoz.emocion, 'sereno');
   assert.equal(avatarVoz.velocidad, 1.1);
-  assert.equal(cuerpoPuerta('avatar', { texto: 'Hola', imagen_base64: 'C'.repeat(80) }).voz, 'mujer-calida');
+  assert.equal(avatarVoz.expresividad, 0.85);
+  assert.equal(avatarVoz.movimiento_cabeza, 0.7);
+  const avatarDefecto = cuerpoPuerta('avatar', { texto: 'Hola', imagen_base64: 'C'.repeat(80) });
+  assert.equal(avatarDefecto.voz, 'mujer-calida');
+  assert.equal(avatarDefecto.emocion, 'neutral');
+  assert.equal(avatarDefecto.velocidad, 1);
+  assert.equal(avatarDefecto.expresividad, 0.85);
+  assert.equal(avatarDefecto.movimiento_cabeza, 0.7);
+  const avatarNino = cuerpoPuerta('avatar', {
+    texto: 'Hola',
+    imagen_base64: 'C'.repeat(80),
+    voz: 'nino',
+    emocion: 'entusiasta',
+    expresividad: 1.8,
+    movimiento_cabeza: -3,
+  });
+  assert.equal(avatarNino.voz, 'nino');
+  assert.equal(avatarNino.expresividad, 1);
+  assert.equal(avatarNino.movimiento_cabeza, 0);
+  const avatarAudio = cuerpoPuerta('avatar', {
+    imagen_base64: 'C'.repeat(80),
+    audio_base64: 'D'.repeat(80),
+    voz: 'anciano',
+    emocion: 'serio',
+    velocidad: 0.8,
+    expresividad: 0.4,
+    movimiento_cabeza: 0.2,
+  });
+  assert.equal(avatarAudio.audio_base64, 'D'.repeat(80));
+  assert.equal(avatarAudio.voz, undefined);
+  assert.equal(avatarAudio.emocion, undefined);
+  assert.equal(avatarAudio.velocidad, undefined);
+  assert.equal(avatarAudio.expresividad, 0.4);
+  assert.equal(avatarAudio.movimiento_cabeza, 0.2);
 
   const letra = cuerpoPuerta('letra', { tema: 'un anillo', estilo: 'balada', duracion_s: 30 });
   assert.equal(letra.tema, 'un anillo');

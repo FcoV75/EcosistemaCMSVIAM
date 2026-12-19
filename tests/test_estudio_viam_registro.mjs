@@ -178,7 +178,24 @@ try {
   assert.equal(avatar.imagen_base64, undefined);
   assert.equal(avatar.voz, 'mujer-calida');
   assert.equal(avatar.emocion, 'neutral');
+  assert.equal(avatar.velocidad, 1);
+  assert.equal(avatar.expresividad, 0.85);
+  assert.equal(avatar.movimiento_cabeza, 0.7);
+  const avatarConAudio = cuerpoCliente('avatar', {
+    medio_base64: 'QQ',
+    medio_base64_tipo: 'image/jpeg',
+    audio_base64: 'QQ',
+    voz: 'nina',
+    expresividad: 0.5,
+    movimiento_cabeza: 0.3,
+  });
+  assert.equal(avatarConAudio.audio_base64, 'QQ');
+  assert.equal(avatarConAudio.voz, undefined);
+  assert.equal(avatarConAudio.expresividad, 0.5);
+  assert.equal(avatarConAudio.movimiento_cabeza, 0.3);
   assert.match(cuerpoCliente('avatar', { medio_base64: 'QQ' }).error, /texto o sube el audio/);
+  assert.match(htmlPanel(CAPACIDADES_IA.avatar), /Expresividad facial/);
+  assert.match(htmlPanel(CAPACIDADES_IA.avatar), /data-campo="movimiento_cabeza"/);
   assert.equal(JSON.stringify(instrumental).includes('Authorization'), false);
   assert.match(cuerpoCliente('chat', {}).error, /no está conectada|no está en el Estudio/);
 

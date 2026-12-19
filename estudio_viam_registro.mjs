@@ -176,12 +176,17 @@ export {
   EMOCION_IA_DEFECTO,
   VELOCIDAD_IA_MIN,
   VELOCIDAD_IA_MAX,
+  VELOCIDAD_IA_DEFECTO,
+  EXPRESIVIDAD_AVATAR_DEFECTO,
+  MOVIMIENTO_CABEZA_DEFECTO,
   resolverVozIa,
   resolverEmocionIa,
   clampVelocidadIa,
+  clampUnidadIa,
   opcionesVocesIaAgrupadas,
   opcionesEmocionesIa,
   estiloRespaldoVoz,
+  cuerpoAvatarCatalogo,
 } from './netlify/functions/lib/estudio-voz-catalogo.mjs';
 
 import {
@@ -191,12 +196,17 @@ import {
   EMOCION_IA_DEFECTO,
   VELOCIDAD_IA_MIN,
   VELOCIDAD_IA_MAX,
+  VELOCIDAD_IA_DEFECTO,
+  EXPRESIVIDAD_AVATAR_DEFECTO,
+  MOVIMIENTO_CABEZA_DEFECTO,
   opcionesVocesIaAgrupadas,
   opcionesEmocionesIa,
   resolverVozIa,
   resolverEmocionIa,
   clampVelocidadIa,
+  clampUnidadIa,
   estiloRespaldoVoz,
+  cuerpoAvatarCatalogo,
 } from './netlify/functions/lib/estudio-voz-catalogo.mjs';
 
 export const CAPACIDADES_IA = {
@@ -295,19 +305,22 @@ export const CAPACIDADES_IA = {
     id: 'avatar',
     tabId: 'ia-avatar',
     pestana: true,
-    etiqueta: '🧑 Avatares',
+    etiqueta: '🧑 Avatares / Lip-sync',
     clase: 'voz',
     ruta: 'avatar',
     funcion: 'estudio-ia-voz',
     boton: 'Generar avatar',
-    ayuda: 'Lipsync con una foto o un video, más el texto o el audio de lo que debe decir. El video dura lo que dure esa toma: no se estira.',
+    ayuda: 'Lip-sync con una foto o un video. Si escribes el texto, elige voz, emoción y velocidad. Si subes tu audio, se usa tal cual. La expresividad facial y el movimiento de cabeza se aplican en ambos casos. El video dura lo que dure esa toma: no se estira.',
     campos: [
       { name: 'medio_base64', tipo: 'file', accept: 'image/*,video/mp4,video/webm', label: 'Foto o video del avatar', required: true },
       { name: 'texto', tipo: 'textarea', label: 'Texto que debe decir', placeholder: 'O sube un audio debajo, si ya tienes la voz.' },
-      { name: 'voz', tipo: 'select', label: 'Voz y tesitura', value: VOZ_IA_DEFECTO, options: opcionesVocesIaAgrupadas(), ancho: 'medio' },
-      { name: 'emocion', tipo: 'select', label: 'Emoción / tono vocal', value: EMOCION_IA_DEFECTO, options: opcionesEmocionesIa(), ancho: 'medio' },
-      { name: 'velocidad', tipo: 'number', label: 'Velocidad (0.75–1.35)', min: VELOCIDAD_IA_MIN, max: VELOCIDAD_IA_MAX, step: 0.05, value: 1, ancho: 'medio' },
-      { name: 'audio_base64', tipo: 'file', accept: 'audio/*', label: 'Audio (si no escribes el texto)' },
+      { name: 'audio_base64', tipo: 'file', accept: 'audio/*', label: 'Audio propio (opcional)' },
+      { name: 'aviso_audio', tipo: 'nota', label: 'Si no subes un audio propio, el avatar habla con la voz, la emoción y la velocidad que elijas. Si subes tu audio, se usa el original y no se genera otra voz.' },
+      { name: 'voz', tipo: 'select', label: 'Voz y tipo', value: VOZ_IA_DEFECTO, options: opcionesVocesIaAgrupadas('avatar'), ancho: 'medio', avatarTts: true },
+      { name: 'emocion', tipo: 'select', label: 'Emoción', value: EMOCION_IA_DEFECTO, options: opcionesEmocionesIa(), ancho: 'medio', avatarTts: true },
+      { name: 'velocidad', tipo: 'rango', label: 'Velocidad', min: VELOCIDAD_IA_MIN, max: VELOCIDAD_IA_MAX, step: 0.05, value: VELOCIDAD_IA_DEFECTO, lectura: 'velocidad', avatarTts: true },
+      { name: 'expresividad', tipo: 'rango', label: 'Expresividad facial', min: 0, max: 1, step: 0.05, value: EXPRESIVIDAD_AVATAR_DEFECTO, lectura: 'unidad', ancho: 'medio' },
+      { name: 'movimiento_cabeza', tipo: 'rango', label: 'Movimiento de cabeza', min: 0, max: 1, step: 0.05, value: MOVIMIENTO_CABEZA_DEFECTO, lectura: 'unidad', ancho: 'medio' },
     ],
     acciones: [
       { id: 'pizarra', etiqueta: '➕ Añadir a la pizarra', oculto: true },
@@ -614,11 +627,8 @@ export function cuerpoCliente(id, valores = {}) {
     if (!texto && !audio) return { error: 'Escribe el texto o sube el audio que debe decir el avatar.' };
     const cuerpo = {
       ruta: 'avatar',
-      voz: resolverVozIa(valores.voz),
-      emocion: resolverEmocionIa(valores.emocion),
+      ...cuerpoAvatarCatalogo(valores, { audioPropio: !!audio }),
     };
-    const velocidad = clampVelocidadIa(valores.velocidad);
-    if (velocidad !== undefined) cuerpo.velocidad = velocidad;
     if (tipo.startsWith('video/')) cuerpo.video_base64 = medio;
     else cuerpo.imagen_base64 = medio;
     if (texto) cuerpo.texto = texto;
@@ -699,6 +709,10 @@ export function htmlBarra(pestanas, activa = 'imagen') {
 function htmlCampo(campo, tabId) {
   const id = `${tabId}-${campo.name}`;
   const label = escaparHtml(campo.label || campo.name);
+  const marcaTts = campo.avatarTts ? ' data-avatar-tts="1"' : '';
+  if (campo.tipo === 'nota') {
+    return `<p class="estudio-ia-aviso-audio" data-avatar-aviso="1">${label}</p>`;
+  }
   if (campo.tipo === 'checkbox') {
     return `<div class="grupo-control"><label class="chk-movimiento" for="${escaparHtml(id)}"><input type="checkbox" id="${escaparHtml(id)}" data-campo="${escaparHtml(campo.name)}"> ${label}</label></div>`;
   }
@@ -719,7 +733,15 @@ function htmlCampo(campo, tabId) {
       }
       return pintarOpcion(item);
     }).join('');
-    return `<div class="grupo-control"><label for="${escaparHtml(id)}">${label}</label><select id="${escaparHtml(id)}" class="select-tipografia" data-campo="${escaparHtml(campo.name)}">${options}</select></div>`;
+    return `<div class="grupo-control"${marcaTts}><label for="${escaparHtml(id)}">${label}</label><select id="${escaparHtml(id)}" class="select-tipografia" data-campo="${escaparHtml(campo.name)}">${options}</select></div>`;
+  }
+  if (campo.tipo === 'rango') {
+    const min = campo.min ?? 0;
+    const max = campo.max ?? 1;
+    const step = campo.step ?? 0.05;
+    const value = campo.value ?? min;
+    const lectura = textoLecturaRango(value, campo.lectura);
+    return `<div class="grupo-control"${marcaTts}><label for="${escaparHtml(id)}">${label}</label><input type="range" id="${escaparHtml(id)}" class="estudio-ia-rango" data-campo="${escaparHtml(campo.name)}" data-lectura="${escaparHtml(campo.lectura || 'unidad')}" min="${escaparHtml(min)}" max="${escaparHtml(max)}" step="${escaparHtml(step)}" value="${escaparHtml(value)}"><p class="estudio-ia-rango-lectura" id="lectura-${escaparHtml(id)}" aria-live="polite">${escaparHtml(lectura)}</p></div>`;
   }
   if (campo.tipo === 'textarea') {
     const tope = campo.name === 'indicaciones_compositor' ? ' maxlength="2000"' : '';
@@ -741,6 +763,19 @@ function htmlCampo(campo, tabId) {
   const value = campo.value != null ? ` value="${escaparHtml(campo.value)}"` : '';
   const tipo = campo.tipo === 'number' ? 'number' : 'text';
   return `<div class="grupo-control"><label for="${escaparHtml(id)}">${label}</label><input type="${tipo}" id="${escaparHtml(id)}" class="input-texto-premium" data-campo="${escaparHtml(campo.name)}" placeholder="${escaparHtml(campo.placeholder || '')}"${min}${max}${step}${value}></div>`;
+}
+
+export function textoLecturaRango(valor, modo = 'unidad') {
+  const n = Number(valor);
+  const cifra = Number.isFinite(n) ? n : 0;
+  if (modo === 'velocidad') {
+    const ritmo = cifra < 0.98 ? 'más pausada' : cifra > 1.02 ? 'más ágil' : 'ritmo natural';
+    return `${cifra.toFixed(2)}× · ${ritmo}`;
+  }
+  const tono = Math.abs(cifra - 0.85) < 0.03 || Math.abs(cifra - 0.7) < 0.03
+    ? 'natural'
+    : cifra < 0.35 ? 'suave' : cifra > 0.9 ? 'marcada' : 'media';
+  return `${cifra.toFixed(2)} · ${tono}`;
 }
 
 function htmlFila(campos, tabId) {
@@ -1783,6 +1818,52 @@ export function sincronizarDuracionMusica(panel, { avisar } = {}) {
   return { ...ajuste, valorPrevio: previo };
 }
 
+export function sincronizarAvatarAudioPropio(panel) {
+  if (!panel?.querySelector) return false;
+  const audio = panel.querySelector('[data-campo="audio_base64"]');
+  const propio = !!(audio?.files?.[0]);
+  panel.querySelectorAll('[data-avatar-tts]').forEach((nodo) => {
+    nodo.style.display = propio ? 'none' : '';
+    nodo.querySelectorAll('select, input').forEach((campo) => {
+      campo.disabled = propio;
+    });
+  });
+  const aviso = panel.querySelector('[data-avatar-aviso]');
+  if (aviso) {
+    aviso.textContent = propio
+      ? 'Se usará tu audio original, sin generar otra voz. La expresividad facial y el movimiento de cabeza se siguen aplicando.'
+      : 'Si no subes un audio propio, el avatar habla con la voz, la emoción y la velocidad que elijas. Si subes tu audio, se usa el original y no se genera otra voz.';
+  }
+  return propio;
+}
+
+function actualizarLecturaRangoCampo(input) {
+  if (!input?.id) return;
+  const lectura = input.parentNode?.querySelector?.('.estudio-ia-rango-lectura')
+    || input.ownerDocument?.getElementById?.(`lectura-${input.id}`);
+  if (lectura) lectura.textContent = textoLecturaRango(input.value, input.dataset?.lectura || 'unidad');
+}
+
+function enlazarAvatarControles(doc, hueco) {
+  const panel = doc.getElementById?.('panel-estudio-ia-avatar');
+  if (!panel || !hueco) return;
+  const refrescar = () => sincronizarAvatarAudioPropio(panel);
+  hueco.addEventListener('change', (ev) => {
+    if (!panel.contains(ev.target)) return;
+    if (ev.target?.dataset?.campo === 'audio_base64') refrescar();
+  });
+  hueco.addEventListener('input', (ev) => {
+    if (!panel.contains(ev.target)) return;
+    if (ev.target?.dataset?.campo === 'velocidad'
+      || ev.target?.dataset?.campo === 'expresividad'
+      || ev.target?.dataset?.campo === 'movimiento_cabeza') {
+      actualizarLecturaRangoCampo(ev.target);
+    }
+  });
+  panel.querySelectorAll('input[type="range"][data-campo]').forEach((input) => actualizarLecturaRangoCampo(input));
+  refrescar();
+}
+
 function enlazarDuracionMusica(doc, hueco) {
   const panel = doc.getElementById?.('panel-estudio-ia-musica');
   if (!panel || !hueco) return;
@@ -1825,6 +1906,7 @@ export function montarEstudio(doc = globalThis.document) {
   hueco.innerHTML = htmlPanelesIa();
   barra.dataset.registro = '1';
   enlazarDuracionMusica(doc, hueco);
+  enlazarAvatarControles(doc, hueco);
   for (const cap of Object.values(CAPACIDADES_IA)) {
     if (!cap.pestana || !cap.almacenamiento) continue;
     try {
@@ -1927,9 +2009,13 @@ if (typeof globalThis !== 'undefined') {
     resolverVozIa,
     resolverEmocionIa,
     clampVelocidadIa,
+    clampUnidadIa,
     opcionesVocesIaAgrupadas,
     opcionesEmocionesIa,
     estiloRespaldoVoz,
+    cuerpoAvatarCatalogo,
+    textoLecturaRango,
+    sincronizarAvatarAudioPropio,
     formatoDuracionMusica,
     ajustarDuracionMusica,
     sincronizarDuracionMusica,
