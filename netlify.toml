@@ -55,6 +55,8 @@
 # IA_PRIVADA_VOZ_URL=https://fcov75--ia-privada-estudio-voz-servir.us-east.modal.run
 # IA_PRIVADA_MUSICA_URL=https://fcov75--ia-privada-estudio-musica-servir.us-east.modal.run
 # Letra, música, mezcla, partituras e imagen FLUX.2-klein-4B usan esa URL de música.
+# Discurso / texto (estudio-letra) usa POST /v1/chat en IA_PRIVADA_URL
+# (por defecto estudio-servir) y, si falla, Groq y Gemini.
 # IA_PRIVADA_DIRECTOR_URL=https://fcov75--ia-privada-estudio-director-servir.us-east.modal.run
 # Si falta la URL de una clase, se usa el servicio publicado de esa clase
 # (voz-servir, musica-servir o director-servir). IA_PRIVADA_URL es solo el Estudio (clips).
