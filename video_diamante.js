@@ -807,6 +807,7 @@ async function generarLetraIA() {
     const preview = $("#preview-letra-estudio");
     const btnUsar = $("#btn-usar-letra-subtitulos");
     const btnVoz = $("#btn-pasar-discurso-a-voz");
+    const btnDl = $("#btn-descargar-discurso-estudio");
     const tono = $("#estudio-genero")?.value || "cercano";
     const mood = $("#estudio-mood")?.value || "claro y directo";
     const duracionSeg = clampDuracionEstudio($("#estudio-duracion-discurso")?.value);
@@ -833,9 +834,10 @@ async function generarLetraIA() {
         const txt = $("#texto-preview-letra");
         if (txt) txt.textContent = letraEstudioGenerada;
         if (preview) preview.style.display = "block";
+        if (btnDl) btnDl.style.display = "inline-block";
         if (btnUsar) btnUsar.style.display = "inline-block";
         if (btnVoz) btnVoz.style.display = "inline-block";
-        if (status) status.textContent = `Discurso listo (${d.modelo || "IA"} · ${duracionSeg} s)${textoDirectorStatus(d)} — úsalo en subtítulos o pásalo a Voz IA.`;
+        if (status) status.textContent = `Discurso listo (${d.modelo || "IA"} · ${duracionSeg} s)${textoDirectorStatus(d)} — descárgalo, úsalo en subtítulos o pásalo a Voz IA.`;
     } catch (e) {
         if (status) status.textContent = "Error: " + e.message;
         alert("Error generando discurso: " + e.message);
@@ -1651,7 +1653,10 @@ async function generarClipIA() {
         if (gen !== clipEstudioGen) return;
         if (preview) preview.style.display = "block";
         if (btnAdd) btnAdd.style.display = "inline-block";
-        if (btnDl) btnDl.style.display = "inline-block";
+        if (btnDl) {
+            btnDl.style.display = "inline-block";
+            btnDl.textContent = clipEstudioTipo === "video" ? "⬇️ Descargar video" : "⬇️ Descargar imagen";
+        }
         if (status && clipEstudioTipo === "video") {
             let via;
             if (d.tipo === "video" && d.actuacion) via = " (video nativo con actuación)";
@@ -1840,6 +1845,7 @@ async function generarMidiEstudio() {
     const status = $("#status-midi-estudio");
     const btn = $("#btn-generar-midi");
     const btnDl = $("#btn-descargar-midi");
+    const btnDlAudio = $("#btn-descargar-midi-audio");
     const btnUsar = $("#btn-usar-midi-audio");
     let estilo = $("#estudio-estilo-midi")?.value || "calma";
     const duracionSeg = clampDuracionEstudio($("#estudio-duracion-midi")?.value);
@@ -1873,9 +1879,10 @@ async function generarMidiEstudio() {
         midiEstudioBlob = construirArchivoMidi(duracionSeg, estilo);
         midiEstudioAudioFile = await midiBufferAMp3(duracionSeg, estilo);
         if (btnDl) btnDl.style.display = "inline-block";
+        if (btnDlAudio) btnDlAudio.style.display = "inline-block";
         if (btnUsar) btnUsar.style.display = "inline-block";
         if (status) {
-            status.textContent = `Listo: ${duracionSeg} s · estilo ${estilo} · ${(midiEstudioAudioFile.size / 1024).toFixed(0)} KB. Descarga el .mid o ponlo en el riel de fondo.`;
+            status.textContent = `Listo: ${duracionSeg} s · estilo ${estilo} · ${(midiEstudioAudioFile.size / 1024).toFixed(0)} KB. Descarga el MIDI, el audio o ponlo en el riel de fondo.`;
         }
     } catch (e) {
         if (status) status.textContent = "Error: " + e.message;
@@ -1885,31 +1892,54 @@ async function generarMidiEstudio() {
     }
 }
 
-function descargarMidiEstudio() {
-    if (!midiEstudioBlob) return;
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(midiEstudioBlob);
-    a.download = `estudio-viam-${Date.now()}.mid`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-
-/** Descarga al dispositivo un blob del Estudio (foto, clip, voz). */
-function descargarBlobEstudio(blob, nombreBase) {
-    if (!blob) return false;
-    const tipo = String(blob.type || "");
+function nombreDescargaEstudio(base, mime) {
+    if (globalThis.EstudioViam?.nombreArchivoEstudio) {
+        return globalThis.EstudioViam.nombreArchivoEstudio(base, mime);
+    }
+    const tipo = String(mime || "");
     let ext = "bin";
     if (tipo.includes("mp4")) ext = "mp4";
     else if (tipo.includes("webm")) ext = "webm";
     else if (tipo.includes("mpeg") || tipo.includes("mp3")) ext = "mp3";
     else if (tipo.includes("wav")) ext = "wav";
     else if (tipo.includes("png")) ext = "png";
+    else if (tipo.includes("webp")) ext = "webp";
     else if (tipo.includes("jpeg") || tipo.includes("jpg") || tipo.startsWith("image/")) ext = "jpg";
     else if (tipo.includes("midi")) ext = "mid";
-    const nombre = String(nombreBase || "estudio-viam").replace(/\.[^.]+$/, "");
+    else if (tipo.includes("text")) ext = "txt";
+    const hoy = new Date();
+    const fecha = `${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, "0")}${String(hoy.getDate()).padStart(2, "0")}`;
+    return `${base}-${fecha}.${ext}`;
+}
+
+function descargarMidiEstudio() {
+    if (!midiEstudioBlob) {
+        alert("Primero genera el MIDI.");
+        return;
+    }
+    descargarBlobEstudio(midiEstudioBlob, "midi-viam");
+}
+
+function descargarMidiAudioEstudio() {
+    if (!midiEstudioAudioFile) {
+        alert("Primero genera el MIDI.");
+        return;
+    }
+    descargarBlobEstudio(midiEstudioAudioFile, "midi-audio-viam");
+    const st = $("#status-midi-estudio");
+    if (st) st.textContent = "Audio MIDI descargado a tu dispositivo.";
+}
+
+/** Descarga al dispositivo un blob del Estudio (foto, clip, voz). */
+function descargarBlobEstudio(blob, nombreBase) {
+    if (!blob) return false;
+    const nombre = nombreDescargaEstudio(nombreBase, blob.type);
+    if (globalThis.EstudioViam?.descargarBlobEstudio) {
+        return globalThis.EstudioViam.descargarBlobEstudio(blob, nombre);
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${nombre}-${Date.now()}.${ext}`;
+    a.download = nombre;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1922,9 +1952,9 @@ function descargarImagenEstudio() {
         alert("Primero genera una imagen.");
         return;
     }
-    descargarBlobEstudio(imagenEstudioBlob, "estudio-viam-foto");
+    descargarBlobEstudio(imagenEstudioBlob, "imagen-viam");
     const st = $("#status-imagen-estudio");
-    if (st) st.textContent = "Foto descargada a tu dispositivo. También puedes añadirla a la pizarra.";
+    if (st) st.textContent = "Imagen descargada a tu dispositivo. También puedes añadirla a la pizarra.";
 }
 
 function descargarClipEstudio() {
@@ -1932,12 +1962,12 @@ function descargarClipEstudio() {
         alert("Primero genera un clip.");
         return;
     }
-    const base = clipEstudioTipo === "video" ? "estudio-viam-clip" : "estudio-viam-placa";
+    const base = clipEstudioTipo === "video" ? "clip-viam" : "placa-viam";
     descargarBlobEstudio(clipEstudioBlob, base);
     const st = $("#status-clip-estudio");
     if (st) {
         st.textContent = clipEstudioTipo === "video"
-            ? "Clip de video descargado a tu dispositivo."
+            ? "Video descargado a tu dispositivo."
             : "Placa del clip descargada a tu dispositivo (foto). Reintenta Generar clip para video nativo.";
     }
 }
@@ -1947,9 +1977,20 @@ function descargarVozEstudio() {
         alert("Primero genera la voz.");
         return;
     }
-    descargarBlobEstudio(vozEstudioAudioFile, "estudio-viam-voz");
+    descargarBlobEstudio(vozEstudioAudioFile, "voz-viam");
     const st = $("#status-voz-estudio");
-    if (st) st.textContent = "Audio de voz descargado a tu dispositivo. También puedes ponerlo en el riel de locución.";
+    if (st) st.textContent = "Voz descargada a tu dispositivo. También puedes ponerla en el riel de locución.";
+}
+
+function descargarDiscursoEstudio() {
+    if (!letraEstudioGenerada) {
+        alert("Primero genera un discurso.");
+        return;
+    }
+    const blob = new Blob([letraEstudioGenerada], { type: "text/plain;charset=utf-8" });
+    descargarBlobEstudio(blob, "discurso-viam");
+    const st = $("#status-letra-estudio");
+    if (st) st.textContent = "Discurso descargado a tu dispositivo.";
 }
 
 async function usarMidiComoAudio() {
@@ -3735,6 +3776,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("#btn-generar-letra")?.addEventListener("click", generarLetraIA);
     $("#btn-generar-midi")?.addEventListener("click", generarMidiEstudio);
     $("#btn-descargar-midi")?.addEventListener("click", descargarMidiEstudio);
+    $("#btn-descargar-midi-audio")?.addEventListener("click", descargarMidiAudioEstudio);
     $("#btn-usar-midi-audio")?.addEventListener("click", usarMidiComoAudio);
     $("#btn-descargar-imagen-estudio")?.addEventListener("click", descargarImagenEstudio);
     $("#btn-anadir-imagen-pizarra")?.addEventListener("click", () => {
@@ -3747,6 +3789,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         $("#status-imagen-estudio").textContent = "Imagen IA añadida a la pizarra (foto fija"
             + ($("#chk-imagen-con-movimiento")?.checked ? " + Ken Burns)." : ").");
     });
+    $("#btn-descargar-discurso-estudio")?.addEventListener("click", descargarDiscursoEstudio);
     $("#btn-usar-letra-subtitulos")?.addEventListener("click", usarLetraEnSubtitulos);
     $("#btn-pasar-discurso-a-voz")?.addEventListener("click", pasarDiscursoAVoz);
     $("#btn-generar-voz")?.addEventListener("click", generarVozIA);

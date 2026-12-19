@@ -857,35 +857,367 @@ function textoDuracion(valor) {
   return `${texto} s`;
 }
 
-function botonArchivo(etiqueta, nombre, mime, b64, url) {
+const MIME_A_EXTENSION = {
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/wav': 'wav',
+  'audio/wave': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/midi': 'mid',
+  'audio/mid': 'mid',
+  'audio/x-midi': 'mid',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'application/zip': 'zip',
+  'application/x-zip-compressed': 'zip',
+  'application/vnd.recordare.musicxml+xml': 'musicxml',
+  'application/xml': 'musicxml',
+  'text/xml': 'musicxml',
+  'text/plain': 'txt',
+};
+
+export function fechaArchivoEstudio(fecha = new Date()) {
+  const d = fecha instanceof Date && !Number.isNaN(fecha.getTime()) ? fecha : new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+
+export function sanitizarNombreArchivo(nombre) {
+  const limpio = String(nombre || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[/\\?%*:|"<>]/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[.-]+|[.-]+$/g, '')
+    .slice(0, 120);
+  return limpio || 'obra-viam.bin';
+}
+
+export function extensionDesdeMime(mime, nombreOriginal) {
+  const tipo = String(mime || '').toLowerCase().split(';')[0].trim();
+  if (MIME_A_EXTENSION[tipo]) return MIME_A_EXTENSION[tipo];
+  if (tipo.includes('mpeg') || tipo.includes('mp3')) return 'mp3';
+  if (tipo.includes('wav')) return 'wav';
+  if (tipo.includes('midi')) return 'mid';
+  if (tipo.includes('mp4')) return 'mp4';
+  if (tipo.includes('webm')) return 'webm';
+  if (tipo.includes('png')) return 'png';
+  if (tipo.includes('jpeg') || tipo.includes('jpg')) return 'jpg';
+  if (tipo.includes('webp')) return 'webp';
+  if (tipo.includes('pdf')) return 'pdf';
+  if (tipo.includes('zip')) return 'zip';
+  if (tipo.includes('musicxml') || tipo.includes('xml')) return 'musicxml';
+  if (tipo.startsWith('text/')) return 'txt';
+  const desdeNombre = String(nombreOriginal || '').match(/\.([A-Za-z0-9]{2,8})$/);
+  if (desdeNombre) return desdeNombre[1].toLowerCase();
+  return 'bin';
+}
+
+export function nombreArchivoEstudio(base, mime, opciones = {}) {
+  const fecha = opciones.fecha;
+  const ext = extensionDesdeMime(mime, opciones.nombreOriginal);
+  const raiz = sanitizarNombreArchivo(String(base || 'obra-viam').replace(/\.[^.]+$/, ''));
+  return `${raiz}-${fechaArchivoEstudio(fecha)}.${ext}`;
+}
+
+function nombrePiezaPartitura(original, base, mime, fecha) {
+  const limpio = sanitizarNombreArchivo(original);
+  if (limpio && /\.[A-Za-z0-9]{2,8}$/.test(limpio) && limpio !== 'obra-viam.bin') return limpio;
+  return nombreArchivoEstudio(base, mime, { fecha, nombreOriginal: original });
+}
+
+function mimeImagen(data = {}) {
+  const mime = String(data.mime || '').toLowerCase();
+  if (mime.startsWith('image/')) return mime.split(';')[0].trim();
+  return 'image/png';
+}
+
+function mimeAudio(data = {}) {
+  const mime = String(data.mime || '').toLowerCase();
+  if (mime.startsWith('audio/')) return mime.split(';')[0].trim();
+  return 'audio/wav';
+}
+
+function mimeVideo(data = {}) {
+  const mime = String(data.mime || '').toLowerCase();
+  if (mime.startsWith('video/')) return mime.split(';')[0].trim();
+  return 'video/mp4';
+}
+
+function claveCapacidad(meta = {}, data = {}) {
+  return String(meta.capacidad || data.ruta || data.capacidad || '').trim();
+}
+
+function entregaArchivo({
+  id, etiqueta, base, mime, b64, url, texto, blob, nombreOriginal, fecha, nombre,
+}) {
   const limpio = b64Seguro(b64);
-  const href = url || (limpio ? `data:${mime};base64,${limpio}` : '');
-  if (!href) return '';
-  const archivo = nombre || 'archivo';
-  return `<a class="btn-viam-subir estudio-ia-descarga" href="${escaparHtml(href)}" download="${escaparHtml(archivo)}">${escaparHtml(etiqueta)}</a>`;
+  if (!limpio && !url && texto == null && !blob) return null;
+  return {
+    id,
+    etiqueta,
+    mime: mime || 'application/octet-stream',
+    nombre: nombre || nombreArchivoEstudio(base, mime, { fecha, nombreOriginal }),
+    b64: limpio,
+    url: url || '',
+    texto: texto == null ? null : String(texto),
+    blob: blob || null,
+  };
 }
 
-function bloquePieza(titulo, pieza = {}) {
-  const botones = [
-    botonArchivo('PDF imprimible', pieza.pdf, 'application/pdf', pieza.pdf_base64, pieza.pdf_url),
-    botonArchivo('MusicXML editable', pieza.musicxml, 'application/vnd.recordare.musicxml+xml', pieza.musicxml_base64, pieza.musicxml_url),
-    botonArchivo('MIDI', pieza.mid, 'audio/midi', pieza.mid_base64, pieza.mid_url),
-  ].filter(Boolean).join('');
+function entregasPieza(pieza = {}, prefijo, titulo, fecha) {
+  const base = sanitizarNombreArchivo(titulo || prefijo).toLowerCase() || prefijo;
+  return [
+    entregaArchivo({
+      id: `${prefijo}-pdf`,
+      etiqueta: 'Descargar PDF',
+      base: `${base}-viam`,
+      mime: 'application/pdf',
+      b64: pieza.pdf_base64,
+      url: pieza.pdf_url,
+      nombreOriginal: pieza.pdf,
+      fecha,
+      nombre: (pieza.pdf_base64 || pieza.pdf_url)
+        ? nombrePiezaPartitura(pieza.pdf, `${base}-viam`, 'application/pdf', fecha)
+        : '',
+    }),
+    entregaArchivo({
+      id: `${prefijo}-musicxml`,
+      etiqueta: 'Descargar MusicXML',
+      base: `${base}-viam`,
+      mime: 'application/vnd.recordare.musicxml+xml',
+      b64: pieza.musicxml_base64,
+      url: pieza.musicxml_url,
+      nombreOriginal: pieza.musicxml,
+      fecha,
+      nombre: (pieza.musicxml_base64 || pieza.musicxml_url)
+        ? nombrePiezaPartitura(pieza.musicxml, `${base}-viam`, 'application/vnd.recordare.musicxml+xml', fecha)
+        : '',
+    }),
+    entregaArchivo({
+      id: `${prefijo}-mid`,
+      etiqueta: 'Descargar MIDI',
+      base: `${base}-viam`,
+      mime: 'audio/midi',
+      b64: pieza.mid_base64,
+      url: pieza.mid_url,
+      nombreOriginal: pieza.mid,
+      fecha,
+      nombre: (pieza.mid_base64 || pieza.mid_url)
+        ? nombrePiezaPartitura(pieza.mid, `${base}-viam`, 'audio/midi', fecha)
+        : '',
+    }),
+  ].filter(Boolean);
+}
+
+export function entregasDescargables(data = {}, meta = {}) {
+  const fecha = meta.fecha;
+  const cap = claveCapacidad(meta, data);
+  const salida = [];
+  const empujar = (entrega) => { if (entrega) salida.push(entrega); };
+
+  if (data.audio_base64 || data.audio_url) {
+    const mime = mimeAudio(data);
+    let etiqueta = 'Descargar audio';
+    let base = 'audio-viam';
+    if (data.mezclada || cap === 'mezcla') {
+      etiqueta = 'Descargar mezcla';
+      base = 'mezcla-viam';
+    } else if (cap === 'musica' || cap === 'ia-musica') {
+      etiqueta = 'Descargar canción';
+      base = 'cancion-viam';
+    } else if (cap === 'voz' || cap === 'ia-voz') {
+      etiqueta = 'Descargar voz';
+      base = 'voz-viam';
+    }
+    empujar(entregaArchivo({
+      id: 'audio',
+      etiqueta,
+      base,
+      mime,
+      b64: data.audio_base64,
+      url: data.audio_url,
+      fecha,
+    }));
+  }
+
+  if (data.video_base64 || data.video_url) {
+    const mime = mimeVideo(data);
+    let etiqueta = 'Descargar video';
+    let base = 'video-viam';
+    if (cap === 'avatar' || cap === 'ia-avatar') {
+      etiqueta = 'Descargar avatar';
+      base = 'avatar-viam';
+    } else if (cap === 'director' || cap === 'ia-director') {
+      etiqueta = 'Descargar video';
+      base = 'director-viam';
+    } else if (cap === 'clip') {
+      etiqueta = 'Descargar video';
+      base = 'clip-viam';
+    }
+    empujar(entregaArchivo({
+      id: 'video',
+      etiqueta,
+      base,
+      mime,
+      b64: data.video_base64,
+      url: data.video_url,
+      fecha,
+    }));
+  }
+
+  if (data.imagen_base64 || data.imagen_url) {
+    const mime = mimeImagen(data);
+    empujar(entregaArchivo({
+      id: 'imagen',
+      etiqueta: 'Descargar imagen',
+      base: 'imagen-viam',
+      mime,
+      b64: data.imagen_base64,
+      url: data.imagen_url,
+      fecha,
+    }));
+  }
+
+  if (data.letra) {
+    empujar(entregaArchivo({
+      id: 'letra',
+      etiqueta: 'Descargar letra',
+      base: 'letra-viam',
+      mime: 'text/plain',
+      texto: data.letra,
+      fecha,
+    }));
+  }
+
+  if (data.texto || data.discurso) {
+    const texto = data.texto || data.discurso;
+    const transcripcion = cap === 'transcribir' || Array.isArray(data.segmentos);
+    const discurso = cap === 'discurso' || cap === 'letra-nativa' || !!data.discurso;
+    empujar(entregaArchivo({
+      id: 'texto',
+      etiqueta: transcripcion ? 'Descargar transcripción' : (discurso ? 'Descargar discurso' : 'Descargar texto'),
+      base: transcripcion ? 'transcripcion-viam' : (discurso ? 'discurso-viam' : 'texto-viam'),
+      mime: 'text/plain',
+      texto: Array.isArray(data.segmentos) && data.segmentos.length
+        ? `${texto}\n\n${data.segmentos.map((s) => `${s.inicio}–${s.fin} ${s.texto}`).join('\n')}`
+        : texto,
+      fecha,
+    }));
+  }
+
+  if (data.paquete_base64 || data.paquete_url) {
+    empujar(entregaArchivo({
+      id: 'paquete',
+      etiqueta: 'Descargar partituras',
+      base: 'partituras-viam',
+      mime: 'application/zip',
+      b64: data.paquete_base64,
+      url: data.paquete_url,
+      fecha,
+    }));
+  }
+
+  if (data.partitura_general) {
+    salida.push(...entregasPieza(data.partitura_general, 'general', 'partitura-general', fecha));
+  }
+  (Array.isArray(data.particellas) ? data.particellas : []).forEach((pieza, i) => {
+    const titulo = pieza?.instrumento || `instrumento-${i + 1}`;
+    salida.push(...entregasPieza(pieza || {}, `pieza-${i}`, titulo, fecha));
+  });
+
+  return salida;
+}
+
+export async function blobDesdeEntrega(entrega) {
+  if (!entrega) return null;
+  if (entrega.blob) return entrega.blob;
+  if (entrega.texto != null) {
+    return new Blob([entrega.texto], { type: entrega.mime || 'text/plain;charset=utf-8' });
+  }
+  if (entrega.b64) return blobDesdeBase64Local(entrega.b64, entrega.mime);
+  if (entrega.url) {
+    const respuesta = await fetch(entrega.url);
+    if (!respuesta.ok) throw new Error('No se pudo obtener el archivo para descargarlo.');
+    const blob = await respuesta.blob();
+    if (entrega.mime && (!blob.type || blob.type === 'application/octet-stream')) {
+      return new Blob([blob], { type: entrega.mime });
+    }
+    return blob;
+  }
+  return null;
+}
+
+export function descargarBlobEstudio(blob, nombre, doc = globalThis.document) {
+  if (!blob || !doc?.createElement || !doc.body) return false;
+  const urlApi = globalThis.URL;
+  if (!urlApi?.createObjectURL) return false;
+  const href = urlApi.createObjectURL(blob);
+  const a = doc.createElement('a');
+  a.href = href;
+  a.download = sanitizarNombreArchivo(nombre);
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  doc.body.appendChild(a);
+  a.click();
+  a.remove();
+  const revocar = () => {
+    try { urlApi.revokeObjectURL(href); } catch { /* ya revocado */ }
+  };
+  if (typeof globalThis.setTimeout === 'function') globalThis.setTimeout(revocar, 4000);
+  else revocar();
+  return true;
+}
+
+export async function descargarEntregaEstudio(entrega, doc = globalThis.document) {
+  const blob = await blobDesdeEntrega(entrega);
+  if (!blob) return false;
+  const mime = blob.type || entrega?.mime;
+  const nombre = entrega?.nombre || nombreArchivoEstudio('obra-viam', mime);
+  return descargarBlobEstudio(blob, nombre, doc);
+}
+
+function botonDescargaHtml(entrega) {
+  if (!entrega) return '';
+  return `<button type="button" class="btn-viam-subir estudio-ia-descarga" data-descarga="${escaparHtml(entrega.id)}" data-nombre="${escaparHtml(entrega.nombre)}" data-mime="${escaparHtml(entrega.mime)}">${escaparHtml(entrega.etiqueta)}</button>`;
+}
+
+function htmlBotones(entregas) {
+  const botones = (entregas || []).map(botonDescargaHtml).filter(Boolean).join('');
   if (!botones) return '';
-  return `<section class="estudio-ia-pieza"><h3>${escaparHtml(titulo)}</h3><div class="acciones-estudio">${botones}</div></section>`;
+  return `<div class="acciones-estudio">${botones}</div>`;
 }
 
-function htmlImagen(data) {
+function bloquePieza(titulo, entregas) {
+  const html = htmlBotones(entregas);
+  if (!html) return '';
+  return `<section class="estudio-ia-pieza"><h3>${escaparHtml(titulo)}</h3>${html}</section>`;
+}
+
+function htmlImagen(data, meta = {}) {
   const b64 = b64Seguro(data.imagen_base64);
-  const src = data.imagen_url || (b64 ? `data:image/png;base64,${b64}` : '');
+  const src = data.imagen_url || (b64 ? `data:${mimeImagen(data)};base64,${b64}` : '');
   if (!src) return '';
   const modelo = data.modelo || 'FLUX.2-klein-4B';
   const licencia = data.licencia ? ` · ${data.licencia}` : '';
-  const descarga = botonArchivo('Descargar PNG', 'estudio-flux.png', 'image/png', data.imagen_base64, data.imagen_url);
-  return `<img class="estudio-ia-foto" alt="Imagen generada con FLUX.2-klein-4B" src="${escaparHtml(src)}"><p class="estudio-ia-meta">${escaparHtml(modelo)}${escaparHtml(licencia)}</p><div class="acciones-estudio">${descarga}</div>`;
+  const descarga = htmlBotones(entregasDescargables({
+    imagen_base64: data.imagen_base64,
+    imagen_url: data.imagen_url,
+    mime: data.mime,
+  }, meta).filter((e) => e.id === 'imagen'));
+  return `<img class="estudio-ia-foto" alt="Imagen generada con FLUX.2-klein-4B" src="${escaparHtml(src)}"><p class="estudio-ia-meta">${escaparHtml(modelo)}${escaparHtml(licencia)}</p>${descarga}`;
 }
 
-function htmlPartituras(data) {
+function htmlPartituras(data, meta = {}) {
   const duracion = textoDuracion(data.duracion_s);
   const licencias = [
     data.modelo_separacion ? `Separación: ${data.modelo_separacion}${data.licencia_separacion ? ` (${data.licencia_separacion})` : ''}` : '',
@@ -893,16 +1225,23 @@ function htmlPartituras(data) {
     data.modelo_partitura ? `Partitura: ${data.modelo_partitura}${data.licencia_partitura ? ` (${data.licencia_partitura})` : ''}` : '',
     data.grabador ? `Grabado con ${data.grabador}${data.licencia_grabador ? ` (${data.licencia_grabador})` : ''}` : '',
   ].filter(Boolean);
-  const zip = botonArchivo('Descargar paquete completo .zip', 'partituras.zip', 'application/zip', data.paquete_base64, data.paquete_url);
-  const general = bloquePieza('Partitura General (Director)', data.partitura_general || {});
+  const entregas = entregasDescargables(data, meta);
+  const zip = htmlBotones(entregas.filter((e) => e.id === 'paquete'));
+  const general = bloquePieza(
+    'Partitura General (Director)',
+    entregas.filter((e) => e.id.startsWith('general-')),
+  );
   const piezas = (Array.isArray(data.particellas) ? data.particellas : [])
-    .map((pieza) => bloquePieza(pieza?.instrumento || 'Instrumento', pieza))
+    .map((pieza, i) => bloquePieza(
+      pieza?.instrumento || 'Instrumento',
+      entregas.filter((e) => e.id.startsWith(`pieza-${i}-`)),
+    ))
     .join('');
   if (!duracion && !licencias.length && !zip && !general && !piezas) return '';
   return [
     duracion ? `<p class="estudio-ia-meta">Duración real del audio: ${escaparHtml(duracion)}. No se estira.</p>` : '',
     licencias.length ? `<p class="estudio-ia-meta">${escaparHtml(licencias.join(' · '))}</p>` : '',
-    zip ? `<div class="acciones-estudio">${zip}</div>` : '',
+    zip,
     general,
     piezas,
   ].join('');
@@ -913,10 +1252,54 @@ function esPartitura(data) {
     || (Array.isArray(data?.particellas) && data.particellas.length));
 }
 
-export function htmlEntrega(data = {}) {
-  const imagen = (data.imagen_base64 || data.imagen_url) ? htmlImagen(data) : '';
-  const partituras = esPartitura(data) ? htmlPartituras(data) : '';
+export function htmlEntrega(data = {}, meta = {}) {
+  const imagen = (data.imagen_base64 || data.imagen_url) ? htmlImagen(data, meta) : '';
+  const partituras = esPartitura(data) ? htmlPartituras(data, meta) : '';
   return `${imagen}${partituras}`;
+}
+
+function revocarUrlsCaja(caja) {
+  const urls = Array.isArray(caja._urls) ? caja._urls : [];
+  for (const href of urls) {
+    try { URL.revokeObjectURL(href); } catch { /* ya revocado */ }
+  }
+  caja._urls = [];
+  if (caja._objeto) {
+    try { URL.revokeObjectURL(caja._objeto); } catch { /* ya revocado */ }
+    caja._objeto = '';
+  }
+}
+
+function recordarUrl(caja, href) {
+  caja._urls = Array.isArray(caja._urls) ? caja._urls : [];
+  caja._urls.push(href);
+  caja._objeto = href;
+  return href;
+}
+
+async function alClicDescarga(ev) {
+  const boton = ev.target?.closest?.('[data-descarga]');
+  const caja = ev.currentTarget;
+  if (!boton || !caja?._descargas) return;
+  const entrega = caja._descargas[boton.dataset.descarga];
+  if (!entrega) return;
+  ev.preventDefault?.();
+  boton.disabled = true;
+  try {
+    await descargarEntregaEstudio(entrega);
+  } catch (err) {
+    const aviso = caja.parentNode?.querySelector?.('.status-archivo')
+      || globalThis.document?.getElementById?.('status-alldiamante');
+    if (aviso) aviso.textContent = err?.message || 'No se pudo descargar el archivo.';
+  } finally {
+    boton.disabled = false;
+  }
+}
+
+function enlazarDescargas(caja) {
+  if (!caja || caja._descargasListas) return;
+  caja._descargasListas = true;
+  caja.addEventListener?.('click', alClicDescarga);
 }
 
 export function enlacePartituras(guardado = {}) {
@@ -954,14 +1337,11 @@ export function aplicarEnlacePartituras(doc, enlace) {
   return true;
 }
 
-export function pintarResultado(caja, data) {
+export function pintarResultado(caja, data, meta = {}) {
   if (!caja) return null;
-  if (caja._objeto) {
-    URL.revokeObjectURL(caja._objeto);
-    caja._objeto = '';
-  }
+  revocarUrlsCaja(caja);
   caja.innerHTML = '';
-  const extra = htmlEntrega(data);
+  const extra = htmlEntrega(data, meta);
   if (extra) {
     const nodo = document.createElement('div');
     nodo.innerHTML = extra;
@@ -974,8 +1354,7 @@ export function pintarResultado(caja, data) {
   const mime = data?.mime || (esVideo ? 'video/mp4' : 'audio/wav');
   if (b64) {
     blob = blobDesdeBase64Local(b64, mime);
-    const objeto = URL.createObjectURL(blob);
-    caja._objeto = objeto;
+    const objeto = recordarUrl(caja, URL.createObjectURL(blob));
     const media = document.createElement(esVideo ? 'video' : 'audio');
     media.src = objeto;
     media.controls = true;
@@ -998,6 +1377,30 @@ export function pintarResultado(caja, data) {
     pre.textContent = data.texto;
     caja.appendChild(pre);
   }
+  const entregas = entregasDescargables(data, meta);
+  if (blob) {
+    const claveMedia = esVideo ? 'video' : 'audio';
+    const mediaEntrega = entregas.find((entrega) => entrega.id === claveMedia);
+    if (mediaEntrega) mediaEntrega.blob = blob;
+  }
+  caja._descargas = Object.fromEntries(entregas.map((entrega) => [entrega.id, entrega]));
+  const yaEnHtml = new Set();
+  if (data?.imagen_base64 || data?.imagen_url) yaEnHtml.add('imagen');
+  if (esPartitura(data)) {
+    for (const entrega of entregas) {
+      if (entrega.id === 'paquete' || entrega.id.startsWith('general-') || entrega.id.startsWith('pieza-')) {
+        yaEnHtml.add(entrega.id);
+      }
+    }
+  }
+  const extras = entregas.filter((entrega) => !yaEnHtml.has(entrega.id));
+  if (extras.length) {
+    const acciones = document.createElement('div');
+    acciones.className = 'acciones-estudio';
+    acciones.innerHTML = extras.map(botonDescargaHtml).join('');
+    caja.appendChild(acciones);
+  }
+  enlazarDescargas(caja);
   return blob;
 }
 
@@ -1195,7 +1598,7 @@ async function generarDesdePanel(cap, doc) {
       valores.trabajo_musica = panel.dataset.trabajoMusica;
     }
     let data = await ejecutarCapacidad(cap, valores, status, etapas);
-    let blob = pintarResultado(preview, data);
+    let blob = pintarResultado(preview, data, { capacidad: cap.id });
     let cierre = 'Listo.';
     if (cap.id === 'musica' && valores.voz_base64 && (data.audio_base64 || data.audio_url)) {
       if (status) status.textContent = 'Canción lista. Mezclando con la locución…';
@@ -1211,7 +1614,7 @@ async function generarDesdePanel(cap, doc) {
         }, status, etapas);
         mezcla.mezclada = true;
         data = mezcla;
-        blob = pintarResultado(preview, data);
+        blob = pintarResultado(preview, data, { capacidad: 'mezcla' });
         cierre = 'Mezcla lista.';
       }
     }
@@ -1261,7 +1664,7 @@ async function reanudarDirector(cap, doc) {
   try {
     if (status) status.textContent = 'Retomando la consulta del director…';
     const data = await consultarHastaElFinal(meta, status, etapas);
-    const blob = pintarResultado(preview, data);
+    const blob = pintarResultado(preview, data, { capacidad: cap.id });
     resultados.set(cap.tabId, { data, blob });
     mostrarAccion(doc.getElementById(`panel-estudio-${cap.tabId}`), 'pizarra', !!blob);
     olvidarDirector(cap);
@@ -1460,6 +1863,15 @@ if (typeof globalThis !== 'undefined') {
     sondearTrabajo,
     pintarEtapas,
     pintarResultado,
+    htmlEntrega,
+    entregasDescargables,
+    descargarBlobEstudio,
+    descargarEntregaEstudio,
+    blobDesdeEntrega,
+    nombreArchivoEstudio,
+    extensionDesdeMime,
+    sanitizarNombreArchivo,
+    fechaArchivoEstudio,
     describirEtapas,
     textoNotaEstudio,
     mensajeErrorEstudio,
@@ -1468,7 +1880,6 @@ if (typeof globalThis !== 'undefined') {
     formatoDuracionMusica,
     ajustarDuracionMusica,
     sincronizarDuracionMusica,
-    htmlEntrega,
     enlacePartituras,
     aplicarEnlacePartituras,
     montarEstudio,
