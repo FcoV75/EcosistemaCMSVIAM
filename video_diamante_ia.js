@@ -45,6 +45,50 @@ function sincronizarDuracionAllDiamante(avisar) {
     }
 }
 
+function lecturaUnidadAllDiamante(valor, defecto) {
+    const n = Number(valor);
+    const cifra = Number.isFinite(n) ? n : defecto;
+    const tono = Math.abs(cifra - defecto) < 0.03 ? "natural" : cifra < 0.35 ? "suave" : cifra > 0.9 ? "marcada" : "media";
+    return `${cifra.toFixed(2)} · ${tono}`;
+}
+
+function actualizarLecturasAvatarAllDiamante() {
+    const velocidad = document.getElementById("alldiamante-voz-velocidad");
+    const lecturaVel = document.getElementById("lectura-alldiamante-voz-velocidad");
+    if (velocidad && lecturaVel) {
+        const n = Number(velocidad.value);
+        const valor = Number.isFinite(n) ? n : 1;
+        lecturaVel.textContent = `${valor.toFixed(2)}× · ${valor < 0.98 ? "más pausada" : valor > 1.02 ? "más ágil" : "ritmo natural"}`;
+    }
+    const expresividad = document.getElementById("alldiamante-expresividad");
+    const lecturaExp = document.getElementById("lectura-alldiamante-expresividad");
+    if (expresividad && lecturaExp) lecturaExp.textContent = lecturaUnidadAllDiamante(expresividad.value, 0.85);
+    const movimiento = document.getElementById("alldiamante-movimiento-cabeza");
+    const lecturaMov = document.getElementById("lectura-alldiamante-movimiento-cabeza");
+    if (movimiento && lecturaMov) lecturaMov.textContent = lecturaUnidadAllDiamante(movimiento.value, 0.7);
+}
+
+function sincronizarAvatarAllDiamante() {
+    const cual = document.getElementById("alldiamante-herramienta")?.value || "voz";
+    const esAvatar = cual === "avatar";
+    const audioPropio = esAvatar && !!document.getElementById("alldiamante-archivo-2")?.files?.[0];
+    const tts = document.getElementById("alldiamante-avatar-tts");
+    const cara = document.getElementById("alldiamante-avatar-cara");
+    const aviso = document.getElementById("alldiamante-avatar-audio-aviso");
+    const estilo = document.getElementById("alldiamante-voz-estilo")?.closest(".grupo-control");
+    const emocion = document.getElementById("alldiamante-voz-emocion")?.closest(".grupo-control");
+    if (tts) tts.style.display = esAvatar && !audioPropio ? "block" : "none";
+    if (cara) cara.style.display = esAvatar ? "block" : "none";
+    if (estilo) estilo.style.display = esAvatar && audioPropio ? "none" : "";
+    if (emocion) emocion.style.display = esAvatar && audioPropio ? "none" : "";
+    if (aviso) {
+        aviso.textContent = audioPropio
+            ? "Se usará tu audio original, sin generar otra voz. La expresividad facial y el movimiento de cabeza se siguen aplicando."
+            : "Si no subes un audio propio, el avatar habla con la voz, la emoción y la velocidad que elijas.";
+    }
+    actualizarLecturasAvatarAllDiamante();
+}
+
 function pintarHerramienta() {
     const cual = document.getElementById("alldiamante-herramienta")?.value || "voz";
     const mostrar = (id, si) => {
@@ -56,6 +100,7 @@ function pintarHerramienta() {
     mostrar("alldiamante-cancion", cual === "letra" || cual === "musica");
     mostrar("alldiamante-director", cual === "director");
     sincronizarDuracionAllDiamante(false);
+    sincronizarAvatarAllDiamante();
 }
 
 function pintarEtapas(etapas) {
@@ -163,7 +208,15 @@ async function generarAllDiamante() {
             if (archivo && String(archivo.type).startsWith("video/")) body.video_base64 = b64;
             else body.imagen_base64 = b64;
             const audio = document.getElementById("alldiamante-archivo-2")?.files?.[0];
-            if (audio) body.audio_base64 = await archivoABase64(audio);
+            if (audio) {
+                body.audio_base64 = await archivoABase64(audio);
+                delete body.voz;
+                delete body.emocion;
+            } else {
+                body.velocidad = Number(document.getElementById("alldiamante-voz-velocidad")?.value) || 1;
+            }
+            body.expresividad = Number(document.getElementById("alldiamante-expresividad")?.value);
+            body.movimiento_cabeza = Number(document.getElementById("alldiamante-movimiento-cabeza")?.value);
         }
         if (cual === "letra" || cual === "musica") {
             body.tema = document.getElementById("alldiamante-tema")?.value || "";
@@ -209,6 +262,10 @@ async function generarAllDiamante() {
 
 function prepararAllDiamante() {
     document.getElementById("alldiamante-herramienta")?.addEventListener("change", pintarHerramienta);
+    document.getElementById("alldiamante-archivo-2")?.addEventListener("change", sincronizarAvatarAllDiamante);
+    document.getElementById("alldiamante-voz-velocidad")?.addEventListener("input", actualizarLecturasAvatarAllDiamante);
+    document.getElementById("alldiamante-expresividad")?.addEventListener("input", actualizarLecturasAvatarAllDiamante);
+    document.getElementById("alldiamante-movimiento-cabeza")?.addEventListener("input", actualizarLecturasAvatarAllDiamante);
     document.getElementById("alldiamante-duracion")?.addEventListener("input", () => sincronizarDuracionAllDiamante(false));
     document.getElementById("alldiamante-instrumental")?.addEventListener("change", () => sincronizarDuracionAllDiamante(true));
     document.getElementById("btn-alldiamante")?.addEventListener("click", generarAllDiamante);

@@ -6,7 +6,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 import { normalizarUrlIa } from './estudio-ia-privada.mjs';
-import { cuerpoVozCatalogo } from './estudio-voz-catalogo.mjs';
+import { cuerpoAvatarCatalogo, cuerpoVozCatalogo } from './estudio-voz-catalogo.mjs';
 
 const WORKSPACE = 'fcov75';
 const APP = 'ia-privada-estudio';
@@ -286,7 +286,7 @@ export function cuerpoPuerta(ruta, body = {}) {
     const texto = String(body.texto || '').trim().slice(0, 2000);
     if (!imagen && !video) return { error: 'Sube una foto o un video para el avatar.' };
     if (!texto && !audio) return { error: 'Escribe el texto o sube el audio que debe decir.' };
-    const out = { idioma: 'es', ...cuerpoVozCatalogo(body) };
+    const out = { idioma: 'es', ...cuerpoAvatarCatalogo(body, { audioPropio: !!audio }) };
     if (video) out.video_base64 = video;
     else out.imagen_base64 = imagen;
     if (texto) out.texto = texto;

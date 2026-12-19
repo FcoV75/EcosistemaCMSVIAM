@@ -1231,9 +1231,9 @@ function pedidoVozCatalogo() {
 function estiloRespaldoVozCliente(voz) {
     if (window.EstudioViam?.estiloRespaldoVoz) return window.EstudioViam.estiloRespaldoVoz(voz);
     const id = String(voz || "");
-    if (id === "hombre-grave" || id === "hombre-narrador" || id === "firme" || id === "masculina") return id === "masculina" ? "masculina" : "firme";
-    if (id.startsWith("hombre")) return "masculina";
-    if (id === "mujer-calida" || id === "mujer-serena" || id === "calida") return "calida";
+    if (id === "hombre-grave" || id === "hombre-narrador" || id === "anciano" || id === "firme" || id === "masculina") return id === "masculina" ? "masculina" : "firme";
+    if (id.startsWith("hombre") || id === "nino") return "masculina";
+    if (id === "mujer-calida" || id === "mujer-serena" || id === "anciana" || id === "calida") return "calida";
     return "femenina";
 }
 
