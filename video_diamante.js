@@ -1913,7 +1913,10 @@ function nombreDescargaEstudio(base, mime) {
 }
 
 function descargarMidiEstudio() {
-    if (!midiEstudioBlob) return;
+    if (!midiEstudioBlob) {
+        alert("Primero genera el MIDI.");
+        return;
+    }
     descargarBlobEstudio(midiEstudioBlob, "midi-viam");
 }
 
