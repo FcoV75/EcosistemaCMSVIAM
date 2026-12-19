@@ -47,12 +47,40 @@ export default async (req) => {
         height: 1080,
         seed: seedDesdePrompt(prompt),
         original: prompt,
+        saltarIaPrivada: body.saltar_ia_privada === true,
         softDeadlineMs: inicio + BUDGET_IMAGEN_MS,
         timeoutMs: Math.min(28000, Math.max(12000, left() - 10000)),
         onStatus: (msg) => write({ type: 'status', msg: String(msg || '') }),
       });
 
-      if (!imagen?.imagen_base64) {
+      if (imagen?.pendiente && imagen.trabajo_id) {
+        const dirPend = expansion.director;
+        return {
+          success: true,
+          pendiente: true,
+          tipo: 'imagen',
+          clase: imagen.clase,
+          ruta: imagen.ruta,
+          trabajo_id: imagen.trabajo_id,
+          iniciado_en: imagen.iniciado_en,
+          sello: imagen.sello,
+          tope_ms: imagen.tope_ms,
+          fuente: 'ia-privada',
+          resumen: expansion.resumen || '',
+          prompt_en: promptEn.slice(0, 500),
+          via_prompt: expansion.via || '',
+          director: dirPend
+            ? {
+                intencion: dirPend.intencion,
+                inferencias: dirPend.inferencias?.slice(0, 4) || [],
+                resumen_es: dirPend.resumen_es,
+                via: dirPend.via,
+              }
+            : null,
+        };
+      }
+
+      if (!imagen?.imagen_base64 && !imagen?.imagen_url) {
         return {
           success: false,
           error: 'No se pudo generar la imagen a tiempo. Vuelve a intentar en unos segundos.',
@@ -63,9 +91,11 @@ export default async (req) => {
       return {
         success: true,
         tipo: 'imagen',
-        imagen_base64: imagen.imagen_base64,
+        imagen_base64: imagen.imagen_base64 || '',
+        imagen_url: imagen.imagen_url || '',
         mime: imagen.mime,
         fuente: imagen.fuente,
+        modelo: imagen.modelo || '',
         marca_agua_pollinations: !!imagen.marca_agua_pollinations,
         resumen: expansion.resumen || '',
         prompt_en: promptEn.slice(0, 500),

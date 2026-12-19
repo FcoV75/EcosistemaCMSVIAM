@@ -1,5 +1,6 @@
 /** Generadores de imagen HD para Estudio VIAM.
- * Orden: Gemini → Imagen 4 → Replicate → Pollinations → Fal al final.
+ * Orden de imagen fija: IA Privada (FLUX.2-klein-4B) → Gemini → Imagen 4 → Replicate → Pollinations → Fal al final.
+ * La placa rápida del clip no usa esta prioridad: sigue Gemini primero para no tocar la cascada de video.
  * Pollinations: sin gptimage (propenso a NSFW); flux + SFW + nologo.
  * El logo residual de pollinations.ai se recorta aquí (servidor) antes de devolver.
  */
@@ -12,8 +13,10 @@ import {
   escenaEsDramatica,
   negativosParaEscena,
   promptCortoParaFlux,
+  promptCompletoParaMotor,
   seedDesdePrompt,
 } from './estudio-prompt-visual.mjs';
+import { iniciarTrabajoIa, consultarTrabajoIa } from './estudio-ia-puerta.mjs';
 
 /** Recorta esquina inferior-derecha donde Pollinations estampa logo+texto. */
 export async function scrubPollinationsWatermark(buffer, mime = 'image/jpeg') {
@@ -76,6 +79,9 @@ export function requisitosDurosEscena(texto = '') {
   const animales = escenaEsAnimalONaturaleza(src) && !personas;
   if (animales) {
     return `${SFW_HARD_BASE} ${ANATOMY_HARD_ANIMAL}`;
+  }
+  if (/\bsirena\b/.test(src.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) {
+    return `${SFW_HARD_BASE} Sailor fully clothed. Mermaid tasteful SFW with visible tail, no nudity. ${ANATOMY_HARD_PERSONAS}`;
   }
   if (personas) {
     return `${SFW_HARD_PERSONAS} ${ANATOMY_HARD_PERSONAS}`;
@@ -384,6 +390,91 @@ function msRestantesImagen(opts = {}) {
   return Math.max(0, dl - Date.now());
 }
 
+function esperarMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function iaPrivadaImagenDisponible(env = process.env) {
+  return !!(String(env.IA_PRIVADA_CLAVE || '').trim());
+}
+
+/** Orden de la cascada de imagen fija. El clip (prioridad rápida) no entra aquí. */
+export function ordenProveedoresImagen({ tieneIaPrivada = false, rapido = false } = {}) {
+  const respaldo = ['gemini', 'imagen4', 'replicate', 'pollinations', 'fal'];
+  if (rapido || !tieneIaPrivada) return respaldo;
+  return ['ia-privada', ...respaldo];
+}
+
+export function promptParaIaPrivada(promptEn, opts = {}) {
+  return promptCompletoParaMotor(opts.original || '', promptEn);
+}
+
+/**
+ * FLUX.2-klein-4B en Modal. Devuelve la imagen, un trabajo pendiente o null si no está disponible/falla.
+ * No recorta el prompt del usuario: manda la orden completa (tope 2000 de la puerta).
+ */
+export async function generarImagenIaPrivada(promptEn, opts = {}) {
+  if (!iaPrivadaImagenDisponible()) return null;
+  if (opts.saltarIaPrivada === true) return null;
+  const prompt = promptParaIaPrivada(promptEn, opts);
+  if (!prompt) return null;
+  const say = (msg) => {
+    if (typeof opts.onStatus === 'function' && msg) {
+      try { opts.onStatus(msg); } catch { /* ignore */ }
+    }
+  };
+  say('Pintando con IA Privada…');
+  const arranque = await iniciarTrabajoIa('imagen', {
+    prompt,
+    width: 1024,
+    height: 576,
+  });
+  if (!arranque?.ok || !arranque.trabajo_id) {
+    console.warn('IA Privada imagen no arrancó:', arranque?.error || 'sin trabajo');
+    return null;
+  }
+  const pollMs = Number(opts.pollMs) > 0 ? Number(opts.pollMs) : 2500;
+  const topeLocal = Number(opts.iaPrivadaWaitMs) > 0
+    ? Number(opts.iaPrivadaWaitMs)
+    : Math.min(52_000, Math.max(12_000, msRestantesImagen(opts) - 8000));
+  const limite = Date.now() + topeLocal;
+  while (Date.now() < limite) {
+    await esperarMs(pollMs);
+    const consulta = await consultarTrabajoIa({
+      clase: arranque.clase,
+      ruta: arranque.ruta,
+      trabajoId: arranque.trabajo_id,
+      iniciadoEn: arranque.iniciado_en,
+      sello: arranque.sello,
+    });
+    if (consulta?.estado === 'listo' && (consulta.imagen_base64 || consulta.imagen_url)) {
+      return {
+        imagen_base64: consulta.imagen_base64 || '',
+        imagen_url: consulta.imagen_url || '',
+        mime: consulta.mime || 'image/png',
+        fuente: 'ia-privada',
+        modelo: consulta.modelo || 'FLUX.2-klein-4B',
+        marca_agua_pollinations: false,
+      };
+    }
+    if (consulta?.estado === 'fallo' || consulta?.ok === false) {
+      console.warn('IA Privada imagen falló:', consulta?.error || 'fallo');
+      return null;
+    }
+    say(consulta?.despertando ? 'IA Privada despertando…' : 'IA Privada sigue pintando…');
+  }
+  return {
+    pendiente: true,
+    clase: arranque.clase,
+    ruta: arranque.ruta,
+    trabajo_id: arranque.trabajo_id,
+    iniciado_en: arranque.iniciado_en,
+    sello: arranque.sello,
+    tope_ms: arranque.tope_ms,
+    fuente: 'ia-privada',
+  };
+}
+
 export async function generarImagenEstudio(promptEn, opts = {}) {
   const src = String(opts.original || promptEn || '');
   const tieneGemini = !!(process.env.GEMINI_API_KEY || '').trim();
@@ -436,10 +527,17 @@ export async function generarImagenEstudio(promptEn, opts = {}) {
   if (rapido) {
     // Placa rápida: Gemini → Replicate → Pollinations → Fal al final.
     // Fal imagen comparte saldo con el I2V; no puede ir primero.
+    // No se altera la cascada de video del clip.
     say('Placa con Gemini…');
     const gemini = await intentarGeminiPrimero();
     if (gemini) return gemini;
     return intentarReplicatePollinationsFal();
+  }
+
+  // Imagen fija: IA Privada primero. Solo se salta si no hay clave, el usuario pidió respaldo, o falló de verdad.
+  if (!opts.saltarIaPrivada && iaPrivadaImagenDisponible()) {
+    const privada = await generarImagenIaPrivada(promptEn, opts);
+    if (privada?.imagen_base64 || privada?.imagen_url || privada?.pendiente) return privada;
   }
 
   // Poco margen: no encadenar 4 proveedores (eso provocaba Inactivity Timeout).

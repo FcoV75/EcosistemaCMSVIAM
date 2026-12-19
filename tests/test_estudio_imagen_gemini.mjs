@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 process.env.GEMINI_API_KEY = 'test-gemini-key';
 process.env.FAL_KEY = 'fal-debe-quedar-al-final';
 delete process.env.REPLICATE_API_TOKEN;
+delete process.env.IA_PRIVADA_CLAVE;
 
 const originalFetch = globalThis.fetch;
 const imageBytes = Buffer.alloc(5000, 7).toString('base64');

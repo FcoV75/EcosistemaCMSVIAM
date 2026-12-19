@@ -759,18 +759,73 @@ async function generarImagenIA() {
 
     try {
         // NDJSON + timeout: evita Inactivity Timeout de Safari en waits largos sin bytes.
-        const { ok, data: d } = await fetchEstudio("/estudio/imagen", { prompt }, {
+        let { ok, data: d } = await fetchEstudio("/estudio/imagen", { prompt }, {
             timeoutMs: 88000,
             onStatus: (s) => {
                 if (status && s?.msg) status.textContent = String(s.msg);
             },
             abortErrorMsg: "Generación de imagen cancelada.",
         });
-        if (!ok || !d.imagen_base64) throw new Error(d.error || "No se pudo generar la imagen.");
+        if (ok && d?.pendiente && d.trabajo_id && !d.imagen_base64 && !d.imagen_url) {
+            if (status) status.textContent = "IA Privada sigue pintando tu escena…";
+            try {
+                const api = globalThis.EstudioViam;
+                if (!api?.sondearTrabajo) throw new Error("No se cargó el registro del Estudio. Recarga la página.");
+                const listo = await api.sondearTrabajo(d, {
+                    pedir: async (body) => {
+                        await ensureAccessToken();
+                        const r = await fetch("/.netlify/functions/estudio-ia-estado", {
+                            method: "POST",
+                            headers: authHeaders({ "Content-Type": "application/json" }),
+                            body: JSON.stringify(body),
+                        });
+                        const data = await r.json().catch(() => ({}));
+                        if (!r.ok || data.error) throw new Error(data.error || "No se pudo consultar la IA privada.");
+                        return data;
+                    },
+                    alProgreso(data, seg) {
+                        if (status) {
+                            status.textContent = data?.despertando
+                                ? `IA Privada despertando… (${seg} s)`
+                                : `IA Privada pintando… (${seg} s)`;
+                        }
+                    },
+                });
+                d = {
+                    ...d,
+                    ...listo,
+                    fuente: "ia-privada",
+                    imagen_base64: listo.imagen_base64 || "",
+                    imagen_url: listo.imagen_url || "",
+                    mime: listo.mime || "image/png",
+                };
+                ok = !!(d.imagen_base64 || d.imagen_url);
+            } catch (iaErr) {
+                if (status) status.textContent = "IA Privada no completó; usando respaldo…";
+                const respaldo = await fetchEstudio("/estudio/imagen", { prompt, saltar_ia_privada: true }, {
+                    timeoutMs: 88000,
+                    onStatus: (s) => {
+                        if (status && s?.msg) status.textContent = String(s.msg);
+                    },
+                    abortErrorMsg: "Generación de imagen cancelada.",
+                });
+                ok = respaldo.ok;
+                d = respaldo.data;
+                if (!ok) throw new Error(d?.error || iaErr?.message || "No se pudo generar la imagen.");
+            }
+        }
+        if (!ok || (!d.imagen_base64 && !d.imagen_url)) throw new Error(d.error || "No se pudo generar la imagen.");
 
         incrementarEstudioGens("imagen");
         const mime = d.mime || "image/jpeg";
-        let blob = blobDesdeBase64(d.imagen_base64, mime);
+        let blob;
+        if (d.imagen_base64) {
+            blob = blobDesdeBase64(d.imagen_base64, mime);
+        } else {
+            const foto = await fetch(d.imagen_url);
+            if (!foto.ok) throw new Error("No se pudo descargar la imagen generada.");
+            blob = await foto.blob();
+        }
         blob = await aplicarMarcaEstudioImagen(blob, {
             fuente: d.fuente,
             marca_agua_pollinations: d.marca_agua_pollinations,
