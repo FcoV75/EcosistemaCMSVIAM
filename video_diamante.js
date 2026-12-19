@@ -800,7 +800,16 @@ async function generarImagenIA() {
 async function generarLetraIA() {
     if (!puedeUsarEstudio()) return;
     const tema = $("#estudio-tema-letra")?.value?.trim();
-    if (!tema) { alert("Indica el producto o el tema del discurso."); return; }
+    if (!tema) {
+        const statusTema = $("#status-letra-estudio");
+        if (statusTema) {
+            statusTema.style.color = "#FF6B6B";
+            statusTema.textContent = "Indica el producto o el tema del discurso.";
+        } else {
+            alert("Indica el producto o el tema del discurso.");
+        }
+        return;
+    }
 
     const btn = $("#btn-generar-letra");
     const status = $("#status-letra-estudio");
@@ -813,21 +822,27 @@ async function generarLetraIA() {
     const duracionSeg = clampDuracionEstudio($("#estudio-duracion-discurso")?.value);
 
     if (btn) { btn.disabled = true; btn.textContent = "Escribiendo discurso..."; }
-    if (status) status.textContent = `La IA está redactando un discurso de ${duracionSeg} s...`;
+    if (status) {
+        status.style.color = "";
+        status.textContent = `La IA está redactando un discurso de ${duracionSeg} s...`;
+    }
 
     try {
         const { ok, data: d } = await fetchEstudio("/estudio/letra", {
             tema,
-            tono: `${tono}, ${mood}`,
+            tono,
             genero: tono,
             mood,
+            estilo: mood,
             duracionSeg,
         }, {
             timeoutMs: 55000,
             abortErrorMsg: "Generación de discurso cancelada.",
         });
         const texto = d.discurso || d.letra;
-        if (!ok || !texto) throw new Error(d.error || "No se pudo generar el discurso.");
+        if (!ok || !texto) {
+            throw new Error(d.error || "No se pudo redactar el discurso. Espera unos segundos y pulsa Generar discurso otra vez.");
+        }
 
         incrementarEstudioGens("letra");
         letraEstudioGenerada = texto;
@@ -837,10 +852,18 @@ async function generarLetraIA() {
         if (btnDl) btnDl.style.display = "inline-block";
         if (btnUsar) btnUsar.style.display = "inline-block";
         if (btnVoz) btnVoz.style.display = "inline-block";
-        if (status) status.textContent = `Discurso listo (${d.modelo || "IA"} · ${duracionSeg} s)${textoDirectorStatus(d)} — descárgalo, úsalo en subtítulos o pásalo a Voz IA.`;
+        if (status) {
+            status.style.color = "";
+            status.textContent = `Discurso listo (${d.modelo || "IA"} · ${duracionSeg} s)${textoDirectorStatus(d)} — descárgalo, úsalo en subtítulos o pásalo a Voz IA.`;
+        }
     } catch (e) {
-        if (status) status.textContent = "Error: " + e.message;
-        alert("Error generando discurso: " + e.message);
+        const msg = String(e?.message || e || "No se pudo redactar el discurso.");
+        if (status) {
+            status.style.color = "#FF6B6B";
+            status.textContent = msg;
+        } else {
+            alert(msg);
+        }
     } finally {
         if (btn) { btn.disabled = false; btn.textContent = "✨ Generar discurso"; }
     }
