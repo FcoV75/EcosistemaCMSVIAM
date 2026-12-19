@@ -125,7 +125,23 @@ export function inferenciasLocales(orden) {
     out.push('Arcoíris brillante completo y visible en el cielo; no omitirlo.');
   }
   if (/\b(yate|barco|lancha)\b/.test(n)) {
-    out.push('Yate/barco visible en el agua con tamaño claro; no sustituirlo solo por orilla.');
+    if (/\b(varad|encall|acantilado|stranded|cliff)\w*\b/.test(n)) {
+      out.push('El barco está donde lo pidió el usuario (varado en acantilado, isla o rocas); no lo pongas flotando en mar abierto ni lo sustituyas por un yate en el agua.');
+    } else {
+      out.push('Yate/barco visible en el agua con tamaño claro; no sustituirlo solo por orilla.');
+    }
+  }
+  if (/\bbarco pirata\b/.test(n) || (/\bpirata\b/.test(n) && /\bbarco\b/.test(n))) {
+    out.push('Barco pirata reconocible (casco, mástiles, velas o jarcias) en el lugar exacto que pidió el usuario.');
+  }
+  if (/\bmarinero\b/.test(n)) {
+    out.push('Marinero visible asomándose por el costado del barco, mirando hacia fuera; no omitirlo ni dejar el barco vacío.');
+  }
+  if (/\bsirena\b/.test(n)) {
+    out.push('Sirena hermosa posada en la roca, observando al marinero y sonriéndole; ambos se miran en el mismo cuadro.');
+  }
+  if (/\bmarinero\b/.test(n) && /\bsirena\b/.test(n)) {
+    out.push('Interacción completa: marinero en el barco + sirena en la roca, miradas cruzadas y sonrisa visibles; no recortar a un solo personaje ni a un paisaje vacío.');
   }
   if (/\bpesc/.test(n)) {
     if (/\b(megalodon|tiburon|shark|kraken|batall|luch|pelea)\b/.test(n)) {
@@ -164,15 +180,17 @@ function extraerTokensBasicos(orden) {
     'al', 'a', 'y', 'o', 'u', 'que', 'se', 'su', 'sus', 'mi', 'tu', 'lo', 'le', 'les', 'es', 'son',
     'muy', 'mas', 'como', 'mientras', 'esta', 'este', 'hay', 'tiene', 'hacer', 'haciendo',
   ]);
-  return String(orden || '')
-    .replace(/[.,;:!?¿¡]/g, ' ')
-    .split(/\s+/)
-    .map((w) => w.trim())
-    .filter((w) => {
-      const k = sinAcentos(w);
-      return k.length >= 3 && !stop.has(k) && !/^\d+$/.test(k);
-    })
-    .slice(0, 16);
+  const vistos = new Set();
+  const out = [];
+  for (const w of String(orden || '').replace(/[.,;:!?¿¡]/g, ' ').split(/\s+/)) {
+    const token = w.trim();
+    const k = sinAcentos(token);
+    if (k.length < 3 || stop.has(k) || /^\d+$/.test(k) || vistos.has(k)) continue;
+    vistos.add(k);
+    out.push(token);
+    if (out.length >= 24) break;
+  }
+  return out;
 }
 
 /**
@@ -190,8 +208,8 @@ export function directorFallback(orden, modalidad = 'imagen') {
 
   const nOrig = sinAcentos(original);
   const fauna = /\b(cangrejo|anguila|pez|tiburon|delfin|ballena|pulpo|venado|cebra|colibri|animal|crab|eel)\w*\b/.test(nOrig)
-    && !/\b(mujer|hombre|persona|novio|novia)\w*\b/.test(nOrig);
-  const personas = /\b(mujer|hombre|persona|novio|novia|chico|chica|afroamerican|ucranian)\w*\b/.test(nOrig);
+    && !/\b(mujer|hombre|persona|novio|novia|marinero|sirena)\w*\b/.test(nOrig);
+  const personas = /\b(mujer|hombre|persona|novio|novia|chico|chica|afroamerican|ucranian|marinero|sirena|pirata)\w*\b/.test(nOrig);
   const calidad = fauna
     ? 'Show the named wildlife clearly in habitat with correct animal anatomy, hyperrealistic detail, natural lighting. No people. No text/watermark.'
     : personas
@@ -215,7 +233,7 @@ export function directorFallback(orden, modalidad = 'imagen') {
     modalidad,
     intencion: original.slice(0, 160),
     conjuntos: {
-      sujetos: tokens.slice(0, 6),
+      sujetos: tokens.slice(0, 16),
       objetos: [],
       lugares: [],
       colores: [],
@@ -324,7 +342,9 @@ Reglas de obediencia TOTAL (nada se pasa por alto):
 9) brief_visual_en / brief_motion_en en inglés. En CLIP: brief_motion_en prioriza actuación corporal continua del sujeto (NO solo zoom de cámara).
 10) brief_voz_es en español oral breve.
 11) NUNCA aplanes acción épica: si pide megalodón/tiburón/batalla/presa/desierto, DEBEN quedar en conjuntos + brief + resumen. PROHIBIDO sustituir por "pesca tranquila", yate con arcoíris, o paisaje verde genérico.
-12) Responde SOLO JSON válido con esta forma:
+12) NUNCA contradigas el lugar ni los sujetos del usuario: si el barco está varado en un acantilado, NO lo pongas flotando en el agua. Conserva marinero, sirena, roca, miradas, sonrisa e iluminación pedida.
+13) brief_visual_en debe nombrar CADA sujeto, acción, lugar e interacción; no resumas ni recortes personajes secundarios.
+14) Responde SOLO JSON válido con esta forma:
 {
   "intencion":"...",
   "conjuntos":{"sujetos":[],"objetos":[],"lugares":[],"colores":[],"acciones":[],"movimientos":[],"sonidos":[],"atmosfera":[],"secuencia":[]},
@@ -409,7 +429,7 @@ export function briefAPromptVisual(brief, { motion = false } = {}) {
     ...listaUnica(conjuntos.sujetos),
     ...listaUnica(conjuntos.objetos),
     ...listaUnica(conjuntos.lugares),
-  ].slice(0, 12);
+  ].slice(0, 20);
   const must = mustParts.length ? `MUST INCLUDE (full set visible): ${mustParts.join(', ')}. ` : '';
   const infer = (brief.inferencias || []).length
     ? ` World logic: ${brief.inferencias.join(' ')}`
@@ -418,7 +438,9 @@ export function briefAPromptVisual(brief, { motion = false } = {}) {
     ? ` FORBIDDEN: ${brief.prohibidos.join('; ')}.`
     : '';
   const cam = brief.estilo_camara ? ` Camera: ${brief.estilo_camara}.` : '';
-  return `${must}${base}${infer}${cam}${prohib} Exact meaning of the user order. Hyperrealistic detail, perfect symmetrical anatomy, clean object geometry, no text.`
+  const original = String(brief.orden_original || '').trim();
+  const ancla = original ? `Exact user order: "${original}". ` : '';
+  return `${ancla}${must}${base}${infer}${cam}${prohib} Exact meaning of the user order. Show EVERY named subject, action, place and interaction. Hyperrealistic detail, perfect symmetrical anatomy, clean object geometry, no text.`
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 2000);

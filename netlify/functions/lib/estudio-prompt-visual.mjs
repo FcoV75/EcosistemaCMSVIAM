@@ -125,6 +125,19 @@ const GLOSARIO_VISUAL = {
   erupcion: 'eruption',
   erupcionando: 'erupting',
   isla: 'island',
+  pirata: 'pirate',
+  marinero: 'sailor',
+  sirena: 'mermaid',
+  acantilado: 'cliff',
+  varado: 'stranded',
+  varada: 'stranded',
+  roca: 'rock',
+  asomandose: 'leaning out',
+  asomándose: 'leaning out',
+  sonriendole: 'smiling at him',
+  sonriéndole: 'smiling at him',
+  posada: 'sitting',
+  bella: 'beautiful',
   fumarola: 'fumarole',
   relampagos: 'lightning',
   relampago: 'lightning',
@@ -408,9 +421,23 @@ export function escenaEsAnimalONaturaleza(texto) {
 /** ¿La escena pide personas humanas? */
 export function escenaPidePersonas(texto) {
   const n = sinAcentos(texto);
-  return /\b(mujer|hombre|persona|novio|novia|chico|chica|afroamerican|ucranian|oriental|pareja|retrato|conductor|conductora|astronauta)\w*\b/.test(n)
+  return /\b(mujer|hombre|persona|novio|novia|chico|chica|afroamerican|ucranian|oriental|pareja|retrato|conductor|conductora|astronauta|marinero|sirena|pirata)\w*\b/.test(n)
     || escenaTieneDosPersonas(texto)
     || escenaEsEspejoORecamara(texto);
+}
+
+/** Barco/yate varado o fuera del agua (acantilado, rocas, isla). */
+export function escenaBarcoFueraDelAgua(texto) {
+  const n = sinAcentos(texto);
+  const barco = /\b(yate|yacht|barco|boat|lancha|bote)\b/.test(n);
+  const fuera = /\b(varad|encall|acantilado|stranded|cliff)\w*\b/.test(n);
+  return barco && fuera;
+}
+
+/** Marinero + sirena (u otra pareja de personajes de cuento) en el mismo cuadro. */
+export function escenaMarineroYSirena(texto) {
+  const n = sinAcentos(texto);
+  return /\bmarinero\b/.test(n) && /\bsirena\b/.test(n);
 }
 
 /** Anatomía + hiperrealismo (adapta personas vs animales/paisaje). */
@@ -493,7 +520,14 @@ export function clausulaCalidadComposicion(texto) {
     partes.push(' Bright full rainbow clearly arched in the sky over the scene — unmistakable, colorful, not omitted.');
   }
   if (/\b(yate|yacht|barco|boat)\b/.test(n) && !escenaEsPescaEpica(texto)) {
-    partes.push(' Yacht/boat clearly visible on the water — hull and size readable, not replaced by shore-only fishing.');
+    if (escenaBarcoFueraDelAgua(texto)) {
+      partes.push(' The boat stays WHERE THE USER ASKED (stranded on the cliff/rocks/island) — NOT floating in open water, NOT replaced by a yacht at sea.');
+    } else {
+      partes.push(' Yacht/boat clearly visible on the water — hull and size readable, not replaced by shore-only fishing.');
+    }
+  }
+  if (escenaMarineroYSirena(texto)) {
+    partes.push(' SAME FRAME: sailor leaning out from the side of the ship looking at a beautiful mermaid sitting on a rock; the mermaid looks back at him and smiles. Both characters, the ship, the cliff and the rock must be visible.');
   }
   if (escenaEsPescaEpica(texto)) {
     partes.push(' Fisherman clearly visible leaning back battling with a bent fishing rod; megalodon emerging beside the boat with splash — never omit man, rod, boat, or megalodon.');
@@ -521,7 +555,14 @@ export function clausulaProhibidos(texto) {
     bits.push('FORBIDDEN: missing rainbow, empty sky without rainbow when rainbow was asked.');
   }
   if (/\b(yate|yacht|barco|boat)\b/.test(sinAcentos(texto))) {
-    bits.push('FORBIDDEN: missing yacht/boat, replacing yacht with shore-only fishing spot.');
+    if (escenaBarcoFueraDelAgua(texto)) {
+      bits.push('FORBIDDEN: missing boat, boat floating in open sea, yacht sailing on water when the user asked for a stranded ship on a cliff.');
+    } else {
+      bits.push('FORBIDDEN: missing yacht/boat, replacing yacht with shore-only fishing spot.');
+    }
+  }
+  if (escenaMarineroYSirena(texto)) {
+    bits.push('FORBIDDEN: empty ship with no sailor, missing mermaid, missing rock, missing cliff, cropped to landscape only, characters not looking at each other.');
   }
   if (/\b(pesc\w*|fisherman|fishing)\b/.test(sinAcentos(texto))) {
     bits.push('FORBIDDEN: missing fisherman, missing fishing rod, empty yacht with nobody fishing, driving/steering the boat instead of fishing.');
@@ -591,7 +632,8 @@ export function promptVisualFallback(prompt, modo = 'imagen') {
   const cabeza = modo === 'clip'
     ? 'Photorealistic cinematic 16:9 film plate of the EXACT user scene. Sharp details, lighting matching the described time of day.'
     : 'Photorealistic 16:9 photograph of the EXACT user scene, sharp focus, high detail, natural professional lighting.';
-  return `${cabezaMust}${cabeza}${calidad} Original scene (keep it): "${escena}". OBEY THIS SCENE EXACTLY (do not invent a different place or drop characters): ${sujetos}${ancla}${prohibidos} No text, no watermark, no logo, no letters.`;
+  const compuesto = `${cabezaMust}${cabeza}${calidad} Original scene (keep it): "${escena}". OBEY THIS SCENE EXACTLY (do not invent a different place or drop characters): ${sujetos}${ancla}${prohibidos} No text, no watermark, no logo, no letters.`;
+  return modo === 'clip' ? compuesto : promptCompletoParaMotor(escena, compuesto);
 }
 
 /** Refuerzo para Imagen IA: obedece la escena; no inyecta paisaje genérico. */
@@ -750,11 +792,28 @@ export function promptCortoParaFlux(original, promptEn = '') {
       return en || w;
     })
     .filter(Boolean)
-    .slice(0, animal ? 14 : epica ? 16 : 12)
+    .slice(0, animal ? 14 : epica ? 16 : 16)
     .join(', ');
 
   let anclaEscena = '';
-  if (escenaEsEspejoORecamara(src)) {
+  if (escenaMarineroYSirena(src) || escenaBarcoFueraDelAgua(src)) {
+    const pideSirena = /\bsirena\b/.test(sinAcentos(src));
+    const pideMarinero = /\bmarinero\b/.test(sinAcentos(src));
+    const pidePirata = /\bpirata|pirate\b/.test(sinAcentos(src));
+    const pideAtardecer = /\b(atardecer|sunset)\b/.test(sinAcentos(src));
+    const barcoTxt = pidePirata ? 'pirate ship' : 'boat';
+    const lugarTxt = escenaBarcoFueraDelAgua(src)
+      ? `${barcoTxt} STRANDED on a cliff of a beautiful island — NOT floating in open sea`
+      : `${barcoTxt} in the place the user described`;
+    const marineroTxt = pideMarinero
+      ? ' A sailor leans out from the side of the ship looking outward.'
+      : '';
+    const sirenaTxt = pideSirena
+      ? ' A very beautiful mermaid sits on a rock, looking back and smiling.'
+      : '';
+    const luzTxt = pideAtardecer ? ' Golden sunset light.' : '';
+    anclaEscena = `SCENE: Photoreal wide shot. ${lugarTxt}.${marineroTxt}${sirenaTxt}${luzTxt} ALL named subjects visible together: ${mustEn || src}. Do not drop secondary characters or change the boat's location.`;
+  } else if (escenaEsEspejoORecamara(src)) {
     anclaEscena = `SCENE: Photoreal award-winning photo of an African American Black woman with natural dark skin in her bedroom, large full-length mirror with clear reflection, red apple raised to her mouth. Visible together: woman + apple + mirror + bedroom. Perfect symmetrical face, sharp eyes, realistic hands. Not a headshot. Not outdoors. Not pale/white skin.`;
   } else if (escenaEsConduccionExterior(src)) {
     anclaEscena = `SCENE: Photoreal award-winning photo of an elegant Ukrainian Eastern-European woman with fair Slavic features sitting in the driver's seat of a luxury sports car, both hands on the steering wheel, mountain road and distant city skyline outside. Visible together: woman driving inside car + car + road + mountains + city. Perfect symmetrical face, realistic hands, sharp car geometry. Opaque elegant clothes. Not standing outside. Not East Asian features.`;
@@ -820,7 +879,9 @@ export function promptCortoParaFlux(original, promptEn = '') {
           mustEn ? `MUST SHOW: ${mustEn}.` : '',
         ]
     : [
-        personas ? 'SFW opaque clothes.' : 'No invented people unless asked.',
+        /\bsirena\b/.test(sinAcentos(src))
+          ? 'SFW: sailor fully clothed; mermaid tasteful with visible tail, no nudity.'
+          : (personas ? 'SFW opaque clothes.' : 'No invented people unless asked.'),
         '16:9 hyperrealistic medium-wide (NOT beauty headshot).',
         personas
           ? 'Canon EOS R5 85mm, perfect symmetrical face, natural skin pores, 5 fingers per hand, sharp car/object geometry.'
@@ -840,6 +901,18 @@ export function promptCortoParaFlux(original, promptEn = '') {
   const maxAncla = Math.min(anclaEscena.length, 520);
   const resto = 850 - maxAncla - 1;
   return `${anclaEscena.slice(0, maxAncla)} ${reglasTxt.slice(0, Math.max(40, resto))}`.replace(/\s+/g, ' ').trim().slice(0, 850);
+}
+
+/** Prompt completo y fiel para motores que aceptan ~2000 caracteres (IA Privada / FLUX). */
+export function promptCompletoParaMotor(original = '', promptEn = '') {
+  const orden = String(original || '').replace(/\s+/g, ' ').trim();
+  const en = String(promptEn || '').replace(/\s+/g, ' ').trim();
+  const partes = [
+    orden ? `Exact user order (obey every subject, place, action and interaction; do not drop secondary characters): "${orden}".` : '',
+    en,
+    'Photorealistic 16:9 still. Show EVERY named subject together in one frame. Do not change locations the user named. No text, no watermark.',
+  ].filter(Boolean);
+  return partes.join(' ').replace(/\s+/g, ' ').trim().slice(0, 2000);
 }
 
 export function negativosParaEscena(original = '') {
@@ -873,7 +946,20 @@ export function negativosParaEscena(original = '') {
     base.push('missing rainbow', 'no rainbow', 'empty sky without rainbow');
   }
   if (/\b(yate|yacht|barco|boat)\b/.test(sinAcentos(original))) {
-    base.push('missing yacht', 'missing boat', 'no yacht on water', 'empty boat no fisherman');
+    if (escenaBarcoFueraDelAgua(original)) {
+      base.push(
+        'missing boat', 'missing pirate ship', 'boat floating in open sea',
+        'yacht sailing on water', 'ship not stranded', 'missing cliff',
+      );
+    } else {
+      base.push('missing yacht', 'missing boat', 'no yacht on water', 'empty boat no fisherman');
+    }
+  }
+  if (escenaMarineroYSirena(original)) {
+    base.push(
+      'missing sailor', 'missing mermaid', 'missing rock', 'empty ship',
+      'landscape only', 'characters not looking at each other', 'no smile',
+    );
   }
   if (/\b(pesc\w*|fisherman|fishing)\b/.test(sinAcentos(original))) {
     base.push(
@@ -982,6 +1068,7 @@ export async function expandirPromptVisual(prompt, { modo = 'imagen' } = {}) {
     promptEn = motion
       ? promptClipReforzado(promptEn, original)
       : promptImagenReforzado(promptEn, original);
+    if (!motion) promptEn = promptCompletoParaMotor(original, promptEn);
     return {
       promptEn: promptEn.slice(0, 2000),
       resumen: director.resumen_es || director.intencion || '',

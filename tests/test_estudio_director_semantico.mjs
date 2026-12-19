@@ -61,6 +61,20 @@ const yateInfer = inferenciasLocales(yate);
 assert.ok(yateInfer.some((x) => /arcoíris|Arcoíris|arcoiris/i.test(x)));
 assert.ok(yateInfer.some((x) => /yate|barco/i.test(x)));
 assert.ok(yateInfer.some((x) => /pesc/i.test(x)));
+assert.ok(yateInfer.some((x) => /visible en el agua/i.test(x)));
+
+const pirata = 'un barco pirata en un acantilado de una bella isla varado en pleno atardecer y dentro del barco un marinero asomándose al acantilado por el lado del barco observando a una muy hermosa sirena en una roca posada que lo esta observando a él sonriéndole.';
+const pirataInfer = inferenciasLocales(pirata);
+assert.ok(pirataInfer.some((x) => /varado|acantilado|no lo pongas flotando/i.test(x)));
+assert.ok(pirataInfer.some((x) => /marinero/i.test(x)));
+assert.ok(pirataInfer.some((x) => /sirena/i.test(x)));
+assert.ok(pirataInfer.some((x) => /sonr/i.test(x)));
+assert.doesNotMatch(pirataInfer.join(' '), /visible en el agua con tamaño claro/i);
+const pirataBrief = directorFallback(pirata, 'imagen');
+assert.match(pirataBrief.brief_visual_en, /marinero|sirena|acantilado|varado/i);
+assert.doesNotMatch(pirataBrief.resumen_es, /visible en el agua con tamaño claro/i);
+assert.match(briefAPromptVisual(pirataBrief), /marinero|sirena|Exact user order/i);
+assert.match(briefAPromptVisual(pirataBrief), /barco pirata|pirate/i);
 
 const pantera = 'una pantera arriba de un árbol acercándose lentamente a un mono capuchino que está a punto de brincar a otra rama del mismo árbol';
 assert.ok(inferenciasLocales(pantera).some((x) => /pantera|mono|brinc/i.test(x)));

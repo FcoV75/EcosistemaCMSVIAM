@@ -4,6 +4,9 @@ import {
   promptImagenReforzado,
   promptClipReforzado,
   promptCortoParaFlux,
+  promptCompletoParaMotor,
+  escenaBarcoFueraDelAgua,
+  escenaMarineroYSirena,
   promptMotionParaVideo,
   beatsActuacionParaClip,
   reforzarSujetos,
@@ -241,6 +244,39 @@ assert.match(megaMotion, /LOCKED CAMERA|LEAN|thrash|rod|NOT.*Ken Burns|FORBIDDEN
 assert.doesNotMatch(megaMotion, /Ken Burns zoom\/pan on a still plate$/i);
 assert.match(clausulaCalidadComposicion(megaPrompt), /EYE-LEVEL|MEDIUM-WIDE|kaiju|2-3/i);
 assert.doesNotMatch(clausulaCalidadComposicion(megaPrompt), /yacht deck/i);
+
+// Barco pirata varado + marinero + sirena: no forzar yate en el agua ni borrar personajes.
+const pirataPrompt = 'un barco pirata en un acantilado de una bella isla varado en pleno atardecer y dentro del barco un marinero asomándose al acantilado por el lado del barco observando a una muy hermosa sirena en una roca posada que lo esta observando a él sonriéndole.';
+assert.ok(escenaBarcoFueraDelAgua(pirataPrompt));
+assert.ok(escenaMarineroYSirena(pirataPrompt));
+assert.ok(escenaPidePersonas(pirataPrompt));
+assert.equal(escenaBarcoFueraDelAgua(yatePrompt), false);
+const pirataMust = clausulaMustInclude(pirataPrompt);
+assert.match(pirataMust, /pirate|pirata|barco|boat/i);
+assert.match(pirataMust, /sailor|marinero/i);
+assert.match(pirataMust, /mermaid|sirena/i);
+assert.match(pirataMust, /cliff|acantilado/i);
+assert.match(clausulaCalidadComposicion(pirataPrompt), /STRANDED|stranded|WHERE THE USER ASKED|sailor|mermaid/i);
+assert.doesNotMatch(clausulaCalidadComposicion(pirataPrompt), /clearly visible on the water/i);
+assert.match(clausulaProhibidos(pirataPrompt), /missing mermaid|floating in open sea|empty ship/i);
+assert.doesNotMatch(clausulaProhibidos(pirataPrompt), /shore-only fishing/i);
+assert.match(negativosParaEscena(pirataPrompt), /missing sailor|missing mermaid|boat floating in open sea/i);
+assert.doesNotMatch(negativosParaEscena(pirataPrompt), /no yacht on water/i);
+const pirataCorto = promptCortoParaFlux(pirataPrompt, '');
+assert.match(pirataCorto, /STRANDED|stranded/i);
+assert.match(pirataCorto, /sailor|marinero/i);
+assert.match(pirataCorto, /mermaid|sirena/i);
+assert.match(pirataCorto, /rock|roca/i);
+assert.match(pirataCorto, /sunset|atardecer/i);
+assert.doesNotMatch(pirataCorto, /do not invent people/i);
+assert.doesNotMatch(pirataCorto, /yacht floating on the lake|Dawn lakeside/i);
+const pirataCompleto = promptCompletoParaMotor(pirataPrompt, promptImagenReforzado('pirate ship stranded on cliff', pirataPrompt));
+assert.match(pirataCompleto, /barco pirata/i);
+assert.match(pirataCompleto, /marinero/i);
+assert.match(pirataCompleto, /sirena/i);
+assert.match(pirataCompleto, /acantilado/i);
+assert.ok(pirataCompleto.length <= 2000);
+assert.ok(pirataCompleto.includes(pirataPrompt.slice(0, 40)));
 
 const s1 = seedDesdePrompt('escena A');
 const s2 = seedDesdePrompt('escena B distinta');
