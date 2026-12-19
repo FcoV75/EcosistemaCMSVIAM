@@ -117,6 +117,8 @@ const escuela = readFileSync(join(cn, "src/routes/escuela.tsx"), "utf8");
 assert.match(escuela, /sesion\.titulo/);
 assert.match(escuela, /AccionesEscuela/);
 assert.match(escuela, /Pedir informes|Quiero inscribirme|Ver e informes/);
+assert.match(escuela, /Outlet/);
+assert.match(escuela, /isChildRoute/);
 
 const shell = readFileSync(join(cn, "src/components/AppShell.tsx"), "utf8");
 assert.match(shell, /AmigosEnLinea/);

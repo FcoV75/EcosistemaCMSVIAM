@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>La sintonización que permite — Curso de principios | CMS VIAM</title>
+  <meta name="description" content="Ocho etapas para sintonizar sin forzar: vibración y resonancia, el método de tres movimientos de Itzhak Bentov, coherencia interna y el experimento de siete días." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #f5f5fc; --muted: rgba(245,245,252,.78); --panel: rgba(8,11,26,.88);
+      --edge: rgba(255,255,255,.16); --accent: #f1c96b; --accent-2: #86d6ff; --night: #050814;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: Montserrat, system-ui, sans-serif; color: var(--ink); background: var(--night); line-height: 1.65; }
+    a { color: var(--accent-2); }
+    .nav { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; gap: .45rem; justify-content: center;
+      padding: .7rem 1rem; background: rgba(5,8,20,.92); border-bottom: 1px solid var(--edge); backdrop-filter: blur(10px); }
+    .nav a, .nav .btn { text-decoration: none; color: var(--ink); border: 1px solid var(--edge); border-radius: 999px;
+      padding: .45rem .85rem; font-size: .82rem; font-weight: 600; background: rgba(8,11,26,.55); }
+    .btn-gold { background: linear-gradient(135deg, var(--accent), #c9a24d); color: #111; border: 0; font-weight: 700; }
+    .hero { min-height: 72vh; display: grid; align-items: end;
+      background: linear-gradient(180deg, rgba(5,8,20,.28) 0%, rgba(5,8,20,.78) 55%, rgba(5,8,20,.97) 100%),
+        url("/cursos-assets/la-sintonizacion-que-permite/01-portada-sintonizacion.jpg") center/cover no-repeat; padding: 2rem 1.25rem 2.5rem; }
+    .hero-inner { max-width: 880px; margin: 0 auto; width: 100%; }
+    .kicker { letter-spacing: .14em; text-transform: uppercase; font-size: .78rem; color: var(--accent); }
+    h1 { font-family: Cinzel, serif; font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.08; color: #fff2bf; margin: .35rem 0 .7rem; }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 0 1.15rem 4rem; }
+    .aviso { margin: 1.4rem 0; padding: 1rem 1.1rem; border: 1px solid rgba(241,201,107,.4); background: rgba(241,201,107,.08); border-radius: 14px; }
+    .aviso strong { color: var(--accent); }
+    section.etapa { margin: 2.4rem 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 18px; padding: 1.35rem 1.25rem 1.5rem; }
+    h2 { font-family: Cinzel, serif; color: #fff1be; margin: 0 0 .4rem; font-size: 1.55rem; }
+    h3 { color: var(--accent-2); margin: 1.25rem 0 .4rem; font-size: 1.05rem; }
+    .meta { color: var(--muted); font-size: .92rem; }
+    .principio { border-left: 3px solid var(--accent); padding: .15rem 0 .15rem 1rem; color: #fff6cc; font-weight: 600; }
+    figure.relato { margin: 1.1rem 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--edge); background: #000; }
+    figure.relato img { width: 100%; display: block; max-height: 340px; object-fit: cover; }
+    figcaption { padding: .55rem .8rem .7rem; color: var(--muted); font-size: .85rem; }
+    .caja { margin: 1rem 0; padding: .9rem 1rem; border-radius: 12px; background: rgba(0,0,0,.28); border: 1px dashed rgba(255,255,255,.2); }
+    .caja.biblia { border-color: rgba(134,214,255,.35); }
+    .caja.ejercicio { border-color: rgba(125,206,160,.4); }
+    .caja.cuento { border-color: rgba(241,201,107,.35); }
+    .cta-seguir { margin: 2rem 0; padding: 1.2rem 1.25rem; border-radius: 16px; border: 1px solid rgba(134,214,255,.35);
+      background: linear-gradient(135deg, rgba(134,214,255,.12), rgba(241,201,107,.08)); }
+    footer { text-align: center; color: var(--muted); padding: 1.5rem 1rem 2.5rem; font-size: .86rem; }
+</style>
+</head>
+<body>
+  <nav class="nav" aria-label="Curso">
+    <a href="/">CMS</a>
+    <a href="#mapa">Mapa</a>
+    <a href="#e1">1</a><a href="#e2">2</a><a href="#e3">3</a><a href="#e4">4</a><a href="#e5">5</a><a href="#e6">6</a><a href="#e7">7</a><a href="#e8">8</a>
+    <a href="#cuaderno">Ejercicios</a>
+    <a class="btn-gold" href="diapositivas.html">Diapositivas</a>
+  </nav>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="kicker">Centro Multidisciplinario para la Salud · Escuela de principios</p>
+      <h1>La sintonización que permite</h1>
+      <p>Ocho etapas para dejar de forzar y empezar a sintonizar: vibración, resonancia y el método simple de Itzhak Bentov para manifestar sin esfuerzo.</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <p class="aviso"><strong>Regla de oro.</strong> Nada de este curso sustituye psicoterapia ni tratamiento médico. Si hay crisis de ánimo, primero el plan clínico. Aquí trabajamos la sintonización cotidiana al lado del profesional. Tampoco es un atajo para evitar el trabajo real: alinear el estado interno no reemplaza comer bien, tratar bien a la gente ni dar los pasos concretos.</p>
+    <section class="etapa" id="mapa">
+      <h2>Mapa del curso</h2>
+      <p class="meta">Ocho etapas, de menor a mayor. Cada una deja un principio, una imagen, un ejercicio y una sola pregunta.</p>
+      <ol>
+        <li><a href="#e1">Vibración y resonancia</a> — la manifestación deja de ser un acto de voluntad bruta y se vuelve un problema de sintonización</li>
+        <li><a href="#e2">Dejar de forzar</a> — cuanto más aprietas, más te hundes; permitir no es rendirse</li>
+        <li><a href="#e3">Sintonización silenciosa</a> — dos minutos de quietud bastan si dejas de controlar el pensamiento</li>
+        <li><a href="#e4">Permiso resonante</a> — microdosis auténticas de la emoción del deseo, sin fingir que ya lo posees</li>
+        <li><a href="#e5">Acción sin resistencia</a> — sin esfuerzo no significa quedarse sentado; significa caminar por las puertas que se abren</li>
+        <li><a href="#e6">Coherencia y cuerpo-antena</a> — micromomentos, recepción y un sistema nervioso que se siente seguro</li>
+        <li><a href="#e7">Los tres saboteadores</a> — controlar el cómo, exigir resultados inmediatos y compararte con otros</li>
+        <li><a href="#e8">Siete días de coherencia</a> — rutina diaria, experimento honesto y apertura a manifestaciones más inteligentes</li>
+      </ol>
+      <p class="meta">Fuente inspiradora: video «Truco CUÁNTICO de Itzhak Bentov | El MÉTODO más simple para MANIFESTAR SIN ESFUERZO» del canal Sabiduría Judía Oculta (<a href="https://youtu.be/QqxO49z6L40">https://youtu.be/QqxO49z6L40</a>, 30:55). Este material no es una transcripción: es pedagogía original de principios para el consultorio y la vida diaria. Las palabras «cuántico» y «manifestar» se usan aquí como metáforas útiles de procesos que involucran psicología, atención, hábitos y lecturas accesibles de sistemas resonantes. No prometemos materializar objetos de la nada.</p>
+    </section>
+    <section class="etapa" id="e1">
+      <h2>Etapa 1 · Vibración y resonancia</h2>
+      <p class="principio">Principio: No sintonizas forzando el dial: permites que tu sistema interno encuentre la frecuencia que ya existe.</p>
+      <figure class="relato">
+        <img src="/cursos-assets/la-sintonizacion-que-permite/02-pendulos-resonancia.jpg" alt="Dos péndulos de latón cerca uno del otro sobre una mesa de madera" />
+        <figcaption>Resonancia simpática: nadie empuja el segundo péndulo.</figcaption>
+      </figure>
+      <h3>Lección</h3>
+      <p>Itzhak Bentov no era un gurú convencional. Fue inventor y científico biomédico; desarrolló instrumentos para salvar vidas, y su curiosidad lo llevó más allá del laboratorio. En su libro más conocido, donde exploraba lo que llamaba la casa del péndulo salvaje, propuso una imagen revolucionaria: conciencia y materia no serían dos reinos separados, sino manifestaciones de un mismo campo vibratorio.</p>
+      <p>No hace falta convertir esa imagen en dogma. Sirve como metáfora profunda. El cuerpo, el pensamiento y la emoción se comportan como sistemas rítmicos. El cerebro genera patrones. Un ser vivo es, en buena medida, un oscilador complejo. Cuando entiendes eso, manifestar deja de ser apretar los puños y se parece a ajustar una radio: buscas la estación correcta.</p>
+      <p>La naturaleza encuentra equilibrio por resonancia simpática. Dos péndulos cercanos acaban oscilando juntos sin que nadie los fuerce. Una cantante alcanza la nota de una copa y el cristal vibra; ella no empuja el vidrio: ofrece la frecuencia y el cristal responde. Bentov sugería que la conciencia opera de modo análogo: cuando ofreces la frecuencia de lo que deseas sin resistencia, la realidad —tu percepción, tus hábitos, las oportunidades que ahora sí notas— tiende a reorganizarse alrededor de esa frecuencia.</p>
+      <div class="caja cuento"><strong>Cuento.</strong> Elena repetía afirmaciones hasta el cansancio y terminaba más tensa que al empezar. Un día dejó de empujar el dial. Se sentó dos minutos, nombró su deseo una sola vez y salió a caminar. Esa tarde vio un anuncio que llevaba semanas frente a su edificio. No había aparecido de la nada: su atención, por fin, estaba sintonizada para notarlo.</div>
+      <div class="caja biblia"><strong>Puente bíblico.</strong> «Estad quietos, y conoced que yo soy Dios.» Salmo 46:10. La quietud no es pasividad vacía: es el suelo donde se puede oír.</div>
+      <div class="caja ejercicio"><strong>Ejercicio.</strong> Hoy, cuando notes que estás forzando un deseo (afirmaciones tensas, visualización apretada, prisa), detente. Nombra el deseo en una frase corta y respira tres veces sin cambiar el ritmo. Observa si el cuerpo se afloja un milímetro.</div>
+      <p class="meta"><em>Pregunta de la etapa:</em> ¿Dónde estoy empujando el dial en lugar de sintonizar?</p>
+    </section>
+    <section class="etapa" id="e2">
+      <h2>Etapa 2 · Dejar de forzar</h2>
+      <p class="principio">Principio: Cuanto más esfuerzo pones contra el agua, más te hundes. Permitir no es abandonar: es dejar de pelear con lo que ya puede colaborar.</p>
+      <figure class="relato">
+        <img src="/cursos-assets/la-sintonizacion-que-permite/01-portada-sintonizacion.jpg" alt="Persona sentada al amanecer junto a una ventana, en quietud" />
+        <figcaption>Flotar pide soltar la contracción, no más músculo.</figcaption>
+      </figure>
+      <h3>Lección</h3>
+      <p>La mayoría de quienes intentan manifestar cometen el mismo error: aprietan los puños, se concentran con intensidad, repiten frases hasta agotarse y visualizan con tanto esfuerzo que acaban más tensos. Es como intentar flotar en el agua contrayendo todos los músculos. La paradoja es brutal: cuanto más fuerzas, más te hundes.</p>
+      <p>La palabra «intentar» ya lleva tensión implícita, un esfuerzo contra algo. Bentov proponía reemplazar intentar por permitir. No intentas manifestar: permites que la manifestación ocurra a través de una sintonización correcta. Piensa en quedarte dormido. Si fuerzas el sueño, te despiertas. Si te relajas y dejas que el sueño venga, llega. No puedes forzar la sincronización; sí puedes crear las condiciones donde ocurre.</p>
+      <p>Hay una objeción honesta: «ya intenté cosas así y no funcionaron». Muchas veces no funcionaron porque se intentó demasiado fuerte. El método no es magia ni atajo. Si quieres un cuerpo sano y comes basura y no te mueves, ninguna sintonización lo compensará. Si quieres una relación y tratas mal a quien se acerca, la resonancia no alcanzará. Lo que el método hace es alinear el estado interno para que las acciones correctas se vuelvan naturales, las oportunidades visibles y la energía fluya con menos fricción. Sigue siendo tu responsabilidad dar esos pasos.</p>
+      <div class="caja cuento"><strong>Cuento.</strong> Marcos «intentaba» dormir cada noche repasando deudas. Cuanto más ordenaba la mente, más despierto quedaba. Una semana cambió la consigna: no resolver, solo permitir que el cuerpo se asiente. El sueño no llegó por decreto; llegó cuando dejó de pelear con él. Con su proyecto creativo ocurrió algo parecido.</div>
+      <div class="caja biblia"><strong>Puente bíblico.</strong> «Venid a mí todos los que estáis trabajados y cargados, y yo os haré descansar.» Mateo 11:28. El descanso aquí es permiso, no huida del deber.</div>
+      <div class="caja ejercicio"><strong>Ejercicio.</strong> Escribe un deseo que hayas estado «intentando» con fuerza. Debajo, reescribe la frase cambiando intentar por permitir. Léela en voz baja una vez. No la repitas veinte veces.</div>
+      <p class="meta"><em>Pregunta de la etapa:</em> ¿Qué estoy intentando forzar que solo puede llegar si dejo de pelear?</p>
+    </section>
+    <section class="etapa" id="e3">
+      <h2>Etapa 3 · Sintonización silenciosa</h2>
+      <p class="principio">Principio: Dos minutos de quietud bien hechos valen más que una hora de visualización forzada.</p>
+      <figure class="relato">
+        <img src="/cursos-assets/la-sintonizacion-que-permite/01-portada-sintonizacion.jpg" alt="Persona sentada al amanecer junto a una ventana, en quietud" />
+        <figcaption>Primer minuto: el cuerpo se asienta. Segundo: la esencia del deseo.</figcaption>
+      </figure>
+      <h3>Lección</h3>
+      <p>El núcleo del método tiene tres movimientos que se entrelazan: sintonización silenciosa, permiso resonante y acción sin resistencia. No es una lista de tareas: es una forma de estar.</p>
+      <p>La sintonización silenciosa es el primer movimiento y el más contraintuitivo. En lugar de bombardear la mente con afirmaciones, entras en quietud. No hacen falta horas. Pueden bastar dos minutos si lo haces bien. Buscas el momento en que la mente deja de parlotear: no controlas los pensamientos, los observas como nubes. Bentov observó que en relajación profunda los ritmos cerebrales se acercan a ritmos más amplios, como un péndulo pequeño que empieza a oscilar al compás de péndulos mayores.</p>
+      <p>En la práctica: elige un momento al día, de preferencia al despertar o antes de dormir, cuando el cerebro ya está cerca de ondas más lentas entre vigilia y sueño. Siéntate cómodo, cierra los ojos y deja que el peso se hunda. Respira natural, sin patrones especiales. Tras un minuto, cuando sientas la primera capa de calma, introduce el deseo no como exigencia ni como película elaborada, sino como presencia. Es casi susurrar una vez el nombre de lo que quieres y dejarlo flotar. No lo agarras, no lo repites hasta el cansancio, no analizas cómo llegará. Queda sembrado, como una semilla que no desentierras cada día para ver si germinó.</p>
+      <p>El ritual de los dos minutos es tan simple que parece ridículo. Primer minuto: solo respiras y observas cómo el cuerpo se asienta entre sueño y vigilia. Segundo minuto: introduces la esencia —si quieres libertad financiera, tal vez un alivio en el pecho; si quieres amor, una calidez en el corazón—. Sostienes esa esencia sin aferrarte, como algo delicado en manos abiertas. Abres los ojos y sigues el día. No analizas. Plantaste la semilla.</p>
+      <div class="caja cuento"><strong>Cuento.</strong> Lucía quería un proyecto que le diera ingresos y lo postergaba por miedo. Una mañana, antes del teléfono, se sentó dos minutos en la cama. No dijo «necesito que esto funcione». Dijo, por dentro, «este proyecto existe», y lo dejó en el silencio como quien coloca algo en un estante. Luego se levantó. No había resuelto el cómo. Había dejado de pelear con el umbral.</div>
+      <div class="caja biblia"><strong>Puente bíblico.</strong> «En paz me acostaré, y asimismo dormiré.» Salmo 4:8. La paz no se fabrica a gritos: se habita.</div>
+      <div class="caja ejercicio"><strong>Ejercicio.</strong> Mañana, antes de mirar el teléfono, haz el ritual de dos minutos. Escribe después una sola línea: la esencia que introdujiste. No evalúes si «funcionó».</div>
+      <p class="meta"><em>Pregunta de la etapa:</em> ¿Puedo sostener mi deseo dos minutos sin exigirle que ya esté cumplido?</p>
+    </section>
+    <section class="etapa" id="e4">
+      <h2>Etapa 4 · Permiso resonante</h2>
+      <p class="principio">Principio: No finjas que ya tienes lo que deseas. Date permiso para resonar, en destellos breves y auténticos, con lo que ya está disponible en pequeñas dosis.</p>
+      <figure class="relato">
+        <img src="/cursos-assets/la-sintonizacion-que-permite/03-permiso-semilla.jpg" alt="Manos abiertas sosteniendo una pequeña luz junto a una taza de café" />
+        <figcaption>Cinco segundos de chispa bastan. No hace falta teatro.</figcaption>
+      </figure>
+      <h3>Lección</h3>
+      <p>El segundo movimiento es donde Bentov se distingue de otros enfoques. Muchas técnicas piden actuar como si ya tuvieras lo deseado, y eso a menudo genera disonancia: la mente racional sabe que no es así. Él propone algo más sutil: permiso para resonar con la frecuencia del deseo sin poseerlo todavía.</p>
+      <p>Durante el día, en momentos aleatorios, te permites microdosis de la emoción asociada al deseo cumplido. Si buscas seguridad financiera, no finges ser millonario; sí te permites dos segundos de alivio genuino cuando pagas una cuenta sin ansiedad. Si buscas una relación, no te fuerzas a sentirte completo todo el tiempo; sí te permites la calidez cuando alguien te sonríe. No son ejercicios mentales forzados. Son permisos para sentir lo que ya está disponible en pequeñas dosis.</p>
+      <p>El sistema nervioso y la percepción responden a lo que ya vibra en ti, no a lo que afirmas con palabras. Esos destellos auténticos sintonizan el aparato perceptivo para notar oportunidades, ideas y conexiones que la ansiedad o la carencia tapaban. Como cuando compras un auto rojo y de pronto ves autos rojos: no aparecieron por magia; tu cerebro ahora los registra. El permiso resonante hace eso con las oportunidades ligadas a tu deseo.</p>
+      <p>Durante el día, cada vez que recuerdes el deseo, no vuelvas a visualizar con esfuerzo. Toma tres respiraciones y deja que la esencia de la mañana se repita un segundo. Es tocar una nota breve. Una nota clara basta. Esos microtoques mantienen la sintonización sin generar tensión.</p>
+      <div class="caja cuento"><strong>Cuento.</strong> Andrés tomaba café y le llegó una idea para su proyecto. El hábito viejo decía: «sí, pero eso nunca funcionará». Esta vez se permitió sentir la emoción de la idea cinco segundos. No se comprometió a ejecutarla. Solo dejó pasar la chispa. Esa tarde, un impulso lo llevó a una página que no visitaba hacía meses. Ahí estaba el contacto que necesitaba. No fue un milagro de catálogo: fue permiso más un paso.</div>
+      <div class="caja biblia"><strong>Puente bíblico.</strong> «Todo lo que es verdadero… en esto pensad.» Filipenses 4:8. Pensar aquí no es forzar una fantasía: es dar lugar a lo verdadero que ya asoma.</div>
+      <div class="caja ejercicio"><strong>Ejercicio.</strong> Hoy, tres veces, cuando aparezca un destello auténtico ligado a tu deseo (alivio, calidez, curiosidad), no lo apagues. Nómbralo por dentro: «esto también cuenta». Dura lo que dura. No lo estires.</div>
+      <p class="meta"><em>Pregunta de la etapa:</em> ¿Qué microdosis de mi deseo ya está disponible y yo la estoy rechazando?</p>
+    </section>
+    <section class="etapa" id="e5">
+      <h2>Etapa 5 · Acción sin resistencia</h2>
+      <p class="principio">Principio: Sin esfuerzo no significa quedarse sentado. Significa moverte cuando se abre la puerta, sin exigir garantías ni mapear todo el camino.</p>
+      <figure class="relato">
+        <img src="/cursos-assets/la-sintonizacion-que-permite/04-cuerpo-antena.jpg" alt="Persona caminando descalza al amanecer por un sendero entre niebla" />
+        <figcaption>Caminar no pide pensar cada músculo. Actuar sintonizado se parece a eso.</figcaption>
+      </figure>
+      <h3>Lección</h3>
+      <p>El tercer movimiento confunde a quien oye «sin esfuerzo» y entiende «esperar a que el universo lo haga todo». Bentov no dijo eso. Descubrió que, cuando el sistema interno está sintonizado, las acciones necesarias dejan de sentirse como obligaciones pesadas y empiezan a fluir como movimientos naturales. Caminas sin pensar cada músculo: el cuerpo sabe hacerlo porque está alineado con la intención de desplazarte.</p>
+      <p>Después de la sintonización y del permiso, empiezas a notar impulsos sutiles: una idea en la ducha, el deseo de llamar a alguien sin razón aparente, la curiosidad de aprender algo nuevo. Mucha gente los ignora porque sigue planes rígidos o porque no parecen importantes. Bentov sugería que esos impulsos son señales de sincronización entre tu campo interno y un campo más amplio de posibilidades. Actúas sin necesitar toda la cadena causal, sin garantías, sin la resistencia que dice «esto no tiene sentido». No fuerzas puertas cerradas: caminas por las que se abren solas.</p>
+      <p>Hace falta una cualidad concreta: confianza liviana. No fe ciega ni convicción granítica. La confianza con la que te sientas en una silla sin inspeccionar primero si aguantará tu peso. Ves la apertura, confías en que tiene sentido a un nivel que quizá aún no entiendes, y te mueves.</p>
+      <p>Sigue siendo tu trabajo hacer las llamadas, crear el contenido, tener las conversaciones. La diferencia es el estado desde el que lo haces: menos peso, más fluidez, como ir con la corriente en lugar de nadar contra ella. Manifestar sin esfuerzo no es dejar de actuar: es dejar de resistir mientras actúas.</p>
+      <div class="caja cuento"><strong>Cuento.</strong> Tras su sintonización matutina y un permiso de cinco segundos ante una idea, Andrés sintió el impulso de abrir una página olvidada. La voz de siempre dijo: «no tengo tiempo» y «esto no lleva a ningún lado». Esta vez siguió el impulso con curiosidad liviana. Encontró el artículo y el contacto. No había empujado una puerta cerrada. Había cruzado una que ya estaba entreabierta.</div>
+      <div class="caja biblia"><strong>Puente bíblico.</strong> «Lámpara es a mis pies tu palabra, y lumbrera a mi camino.» Salmo 119:105. La luz suele alcanzar para el siguiente paso, no para todo el mapa.</div>
+      <div class="caja ejercicio"><strong>Ejercicio.</strong> Hoy, cuando aparezca un impulso genuino y pequeño (una llamada, una búsqueda, una pregunta), no lo archives por no tener el plan completo. Haz ese único paso. Anota después, en una línea, qué se abrió o qué aprendiste.</div>
+      <p class="meta"><em>Pregunta de la etapa:</em> ¿Qué impulso auténtico estoy ignorando porque no trae el mapa entero?</p>
+    </section>
+    <section class="etapa" id="e6">
+      <h2>Etapa 6 · Coherencia y cuerpo-antena</h2>
+      <p class="principio">Principio: La coherencia es cuando mente, cuerpo, emoción y acción vibran en la misma dirección. Un cuerpo en alarma no puede sintonizar con claridad.</p>
+      <figure class="relato">
+        <img src="/cursos-assets/la-sintonizacion-que-permite/04-cuerpo-antena.jpg" alt="Persona caminando descalza al amanecer por un sendero entre niebla" />
+        <figcaption>El cuerpo tenso distorsiona la antena. El cuerpo seguro la afina.</figcaption>
+      </figure>
+      <h3>Lección</h3>
+      <p>Bentov insistía en los micromomentos. No necesitas horas. Las sesiones largas y forzadas pueden ser contraproducentes porque generan tensión. Funcionan los fragmentos distribuidos: dos minutos de sintonización por la mañana, cinco segundos de permiso en la fila del supermercado, treinta segundos de acción cuando surge un impulso genuino. Esos micromomentos se acumulan y crean coherencia: mente consciente, cuerpo, emociones y acciones en la misma dirección, en lugar de tironearse. Cuando hay coherencia, el impacto se multiplica. No haces más cosas: lo que haces tiene más fuerza porque no hay contradicciones internas drenando energía.</p>
+      <p>La cultura te entrenó para ser un transmisor constante: emitir deseos, planes, afirmaciones, como una torre de radio. Los sistemas más efectivos saben cuándo transmitir y cuándo recibir. En la sintonización silenciosa no solo emites el deseo: abres la capacidad de recibir información, intuiciones y señales. Es escucha activa, no con los oídos, sino con toda la conciencia. Una conversación casual trae la pista. Un libro hallado «por accidente» contiene la solución. Un sueño muestra una conexión que la mente despierta no vio. No es magia: son antenas perceptivas bien orientadas porque creaste espacio interno.</p>
+      <p>El cuerpo físico actúa como antena. Tenso, contraído, en estrés, capta señales confusas. Relajado y coherente, se afina. No puedes sintonizar con claridad mientras el sistema nervioso vive en lucha o huida. No hace falta yoga avanzado: estirarte treinta segundos cada hora, sacudir tensiones, caminar descalzo si puedes, sentir el sol. Esas acciones básicas le dicen al sistema nervioso que estás a salvo. Un sistema que se siente seguro puede sintonizar posibilidad; uno que escanea amenazas todo el día, no.</p>
+      <div class="caja cuento"><strong>Cuento.</strong> Nora pasaba el día encogida frente a la pantalla, mandando deseos como telegramas. Empezó a levantarse cada hora, estirar la espalda y mirar por la ventana treinta segundos. No cambió de oficio. Cambió la calidad de su antena. En una semana notó dos conversaciones que antes habría dejado pasar: su cuerpo ya no estaba ocupado solo en defenderse.</div>
+      <div class="caja biblia"><strong>Puente bíblico.</strong> «El corazón alegre constituye buen remedio.» Proverbios 17:22. El cuerpo no es un estorbo del espíritu: es parte del instrumento.</div>
+      <div class="caja ejercicio"><strong>Ejercicio.</strong> Hoy, cada hora que recuerdes, haz una de estas tres cosas durante treinta segundos: estirarte, sacudir hombros y manos, o caminar y sentir el suelo. Al final del día, anota si tu atención estuvo más clara en algún tramo.</div>
+      <p class="meta"><em>Pregunta de la etapa:</em> ¿Mi cuerpo está en modo amenaza mientras yo le pido que manifieste?</p>
+    </section>
+    <section class="etapa" id="e7">
+      <h2>Etapa 7 · Los tres saboteadores</h2>
+      <p class="principio">Principio: Lo más difícil no es practicar el método: es dejar de hacer lo que lo sabotea. Controlar el cómo, exigir ya y compararte desintonizan el campo.</p>
+      <figure class="relato">
+        <img src="/cursos-assets/la-sintonizacion-que-permite/02-pendulos-resonancia.jpg" alt="Dos péndulos de latón cerca uno del otro sobre una mesa de madera" />
+        <figcaption>Tu frecuencia no resuena si imitas la de otra persona.</figcaption>
+      </figure>
+      <h3>Lección</h3>
+      <p>Bentov identificaba tres saboteadores principales.</p>
+      <p>El primero es la compulsión por controlar cada detalle del cómo. Te deja en la mente analítica que quiere mapear el camino entero antes del primer paso. Eso es imposible: la realidad es demasiado compleja y tiene variables propias. Cuando sueltas el cómo y te ocupas de mantener la sintonización y seguir impulsos auténticos, el camino se revela paso a paso.</p>
+      <p>El segundo es necesitar resultados inmediatos. Rompe la coherencia porque introduces ansiedad cada vez que verificas si «ya se manifestó». Es desenterrar la semilla cada día para ver si creció.</p>
+      <p>El tercero es compararte. Tu frecuencia no puede resonar si intentas imitar la de otra persona. Tu manifestación es tan única como tu huella. Lo que funciona para alguien más quizá no funcione para ti, no porque lo hagas mal, sino porque tu campo tiene su propia firma.</p>
+      <p>También hay ritmos. Todo en la naturaleza funciona en ciclos: día y noche, estaciones, mareas, el latido. Habrá días de flujo y días en que nada parece moverse. El error es leer los días lentos como fracaso y abandonar. Bentov sugería verlos como fases de integración, como la semilla bajo tierra antes de brotar. En esas fases la sintonización silenciosa importa aún más: mantiene la coherencia cuando el resultado externo no se ve. La prueba de que comprendiste el método es sostener la sintonización sin necesitar validación externa constante.</p>
+      <div class="caja cuento"><strong>Cuento.</strong> Pablo miraba cada noche las redes de un colega y concluía que «a él sí le funciona». Su propio proyecto se le volvió ajeno. Cuando dejó de medir su semana con la vara del otro, volvió a oír sus impulsos. No había copiado el método del colega. Había recuperado su frecuencia.</div>
+      <div class="caja biblia"><strong>Puente bíblico.</strong> «Cada uno someta a prueba su propia obra.» Gálatas 6:4. Compararte apaga la obra que sí te toca cuidar.</div>
+      <div class="caja ejercicio"><strong>Ejercicio.</strong> Esta noche, nombra cuál de los tres saboteadores te visitó hoy: el cómo, el ya, o la comparación. Escribe una frase de corrección para mañana. Ejemplo: «Mañana no desentierro la semilla; solo hago los dos minutos».</div>
+      <p class="meta"><em>Pregunta de la etapa:</em> ¿Cuál de los tres saboteadores está desafinando mi semana?</p>
+    </section>
+    <section class="etapa" id="e8">
+      <h2>Etapa 8 · Siete días de coherencia</h2>
+      <p class="principio">Principio: Tu experiencia vivida no miente. Si la vida se siente como batalla constante, hay desalineación. El experimento de siete días lo muestra sin teatro.</p>
+      <figure class="relato">
+        <img src="/cursos-assets/la-sintonizacion-que-permite/03-permiso-semilla.jpg" alt="Manos abiertas sosteniendo una pequeña luz junto a una taza de café" />
+        <figcaption>Una semana sin juzgar resultados: solo observar flujo o lucha.</figcaption>
+      </figure>
+      <h3>Lección</h3>
+      <p>La rutina diaria cabe en poco. Al despertar: dos minutos. Primer minuto, respirar y dejar que el cuerpo se asiente. Segundo, introducir la esencia del deseo sin aferrarte. Durante el día: tres respiraciones y un segundo de esa esencia cuando recuerdes; permiso para destellos auténticos; acción sin resistencia ante impulsos genuinos. Por la noche: una mini revisión sin castigo. ¿Hubo hoy un impulso que no seguí por miedo o pereza? Solo nótalo. ¿Hubo un momento en que me permití sentir, aunque fuera un destello, lo que deseo? Celebra esos momentos, por pequeños que sean. Así se crea un bucle de retroalimentación: el cerebro busca más de esos momentos porque los asocia con reconocimiento.</p>
+      <p>El experimento de coherencia dura una semana. Cada noche pregúntate, sin números exactos, cuántos momentos sentiste que las cosas fluían y cuántos que peleabas contra la realidad. Al final, si la mayoría de los días se inclina a la lucha, ajusta la sintonización: probablemente estás intentando demasiado fuerte o persigues objetivos que no resuenan de verdad. Si se inclina al flujo, sigue. Puedes decirte que estás manifestando, pero si la vida se siente como batalla, hay desalineación en algún lugar.</p>
+      <p>Bentov hablaba también de manifestaciones inversas. A veces no llega exactamente lo pedido, y sí lo que hacía falta. Pediste un trabajo concreto y apareció otra oportunidad mejor para tu crecimiento. La rigidez lo llamaría fracaso. La sintonización correcta pregunta si esto es una respuesta más inteligente de lo que supiste pedir. No se trata de aceptar cualquier cosa y llamarla éxito. Se trata de humildad y flexibilidad.</p>
+      <p>Manifestar sin esfuerzo no vuelve la vida perfecta ni libre de desafíos. Cambia la relación con la realidad: confías en tu capacidad de sintonizar, recibir señales y actuar sin la resistencia que convierte cada paso en batalla. Incluso ante obstáculos, lo haces desde coherencia. Entonces el obstáculo a menudo se vuelve información, no un enemigo. Cuando dejas de pelear y empiezas a sincronizar, la manifestación deja de ser un trabajo y se parece a un baile. Y en ese baile, lo que buscas empieza a buscarte también.</p>
+      <div class="caja cuento"><strong>Cuento.</strong> Durante siete noches, Inés solo anotó «flujo» o «lucha». El tercer día quiso abandonar porque «no pasaba nada». Recordó la semilla bajo tierra. El sexto día notó que había seguido dos impulsos pequeños y que la lucha había bajado. No había ganado un premio. Había dejado de desenterrar la semilla. Eso ya era el método.</div>
+      <div class="caja biblia"><strong>Puente bíblico.</strong> «El que comenzó en vosotros la buena obra, la perfeccionará.» Filipenses 1:6. La obra tiene fases; no todas se ven el primer día.</div>
+      <div class="caja ejercicio"><strong>Ejercicio.</strong> Empieza mañana el experimento de siete días: ritual de dos minutos, microtoques diurnos, revisión nocturna de flujo versus lucha. El octavo día, lee tus siete notas y decide un solo ajuste.</div>
+      <p class="meta"><em>Pregunta de la etapa:</em> ¿Esta semana mi vida se inclinó al flujo o a la lucha, y qué ajuste honesto me pide eso?</p>
+    </section>
+    <section class="etapa" id="cuaderno">
+      <h2>Cuaderno · ocho ejercicios</h2>
+      <ol>
+        <li><strong>Vibración y resonancia:</strong> Hoy, cuando notes que estás forzando un deseo, detente. Nombra el deseo en una frase corta y respira tres veces sin cambiar el ritmo.</li>
+        <li><strong>Dejar de forzar:</strong> Escribe un deseo que hayas estado «intentando» con fuerza. Reescribe la frase cambiando intentar por permitir. Léela una vez.</li>
+        <li><strong>Sintonización silenciosa:</strong> Mañana, antes del teléfono, haz el ritual de dos minutos. Anota en una línea la esencia que introdujiste.</li>
+        <li><strong>Permiso resonante:</strong> Tres veces hoy, cuando aparezca un destello auténtico ligado a tu deseo, no lo apagues. Nómbralo: «esto también cuenta».</li>
+        <li><strong>Acción sin resistencia:</strong> Ante un impulso genuino y pequeño, da ese único paso sin exigir el mapa completo. Anota qué se abrió.</li>
+        <li><strong>Coherencia y cuerpo-antena:</strong> Cada hora que recuerdes, estírate, sacude tensiones o camina treinta segundos. Observa si la atención se aclara.</li>
+        <li><strong>Los tres saboteadores:</strong> Esta noche nombra si te visitó el cómo, el ya o la comparación. Escribe una frase de corrección para mañana.</li>
+        <li><strong>Siete días de coherencia:</strong> Practica el experimento una semana. El octavo día, lee tus notas y elige un solo ajuste.</li>
+      </ol>
+    </section>
+    <div class="cta-seguir">
+      <h2 style="margin-top:0">Sigue estudiando. Sigue separándote.</h2>
+      <p>Empieza mañana con los dos minutos. Durante el día, date permiso para destellos. Cuando sientas un impulso auténtico, actúa sin pedir garantías. Luego vuelve a /escuela y elige el siguiente itinerario.</p>
+      <p class="meta">Cuando termines este itinerario, vuelve a la Escuela ContacNeed. La educación continua no es un adorno: es el suelo donde crece tu salud física, mental y de oficio.</p>
+    </div>
+  </main>
+  <footer>CMS VIAM · Escuela de principios vitalicios · ContacNeed</footer>
+</body>
+</html>

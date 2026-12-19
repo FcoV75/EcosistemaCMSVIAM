@@ -24,7 +24,7 @@ Frecuencias Sagradas: Integración de audios en 528Hz y 963Hz para la armonizaci
 
 Comunidad de apoyo y crecimiento gradual.
 
-Escuela de principios vitalicios: aula pública y administración en ContacNeed (`/escuela` y panel Admin → Cursos Educativos).
+Escuela de principios vitalicios: aula pública y administración en ContacNeed (`/escuela` y panel Admin → Cursos Educativos). Incluye, entre otros, «La sintonización que permite» (Itzhak Bentov) y «El mensaje que no se repite» (Carl Jung).
 
 3. IA VIAM Music & Publicity 🎼
 La productora creativa donde el arte humano se potencia con Inteligencia Artificial.

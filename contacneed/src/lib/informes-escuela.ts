@@ -62,6 +62,14 @@ export function esPreguntaEscuela(question: string) {
     q.includes('multiplicacion silenciosa') ||
     q.includes('código de la realidad') ||
     q.includes('codigo de la realidad') ||
+    q.includes('sintonización que permite') ||
+    q.includes('sintonizacion que permite') ||
+    q.includes('bentov') ||
+    q.includes('itzhak') ||
+    q.includes('mensaje que no se repite') ||
+    q.includes('sincronicidad') ||
+    q.includes('carl jung') ||
+    (q.includes('jung') && (q.includes('curso') || q.includes('escuela') || q.includes('mensaje'))) ||
     q.includes('subconsciente') ||
     q.includes('solicitud') ||
     q.includes('qué curso') ||
