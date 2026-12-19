@@ -20,6 +20,47 @@ export const PESTANAS_NATIVAS = [
   { id: 'alldiamante', etiqueta: '💎 AllDiamante', tipo: 'nativo' },
 ];
 
+/** Duración de canciones en Música: 30 s mínimo; 6 min cantada; 8 min instrumental. */
+export const DURACION_MUSICA_MIN_S = 30;
+export const DURACION_MUSICA_CANTADA_MAX_S = 360;
+export const DURACION_MUSICA_INSTRUMENTAL_MAX_S = 480;
+export const TOPE_SONDEO_MUSICA_MS = 20 * 60 * 1000;
+
+export function formatoDuracionMusica(segundos) {
+  const n = Math.max(0, Math.round(Number(segundos) || 0));
+  const minutos = Math.floor(n / 60);
+  const resto = n % 60;
+  return `${minutos}:${String(resto).padStart(2, '0')}`;
+}
+
+export function esPedidoInstrumental(valores = {}) {
+  return valores.instrumental === true || String(valores.voz_tipo || '').trim() === 'instrumental';
+}
+
+export function maxDuracionMusica(instrumental) {
+  return instrumental ? DURACION_MUSICA_INSTRUMENTAL_MAX_S : DURACION_MUSICA_CANTADA_MAX_S;
+}
+
+export function ajustarDuracionMusica(segundos, instrumental) {
+  const max = maxDuracionMusica(!!instrumental);
+  const n = Math.round(Number(segundos));
+  const pedido = Number.isFinite(n) ? n : DURACION_MUSICA_MIN_S;
+  const valor = Math.max(DURACION_MUSICA_MIN_S, Math.min(max, pedido));
+  return {
+    valor,
+    max,
+    instrumental: !!instrumental,
+    recortado: Number.isFinite(n) && n > max,
+    bajoMinimo: Number.isFinite(n) && n < DURACION_MUSICA_MIN_S,
+  };
+}
+
+export function textoLecturaDuracionMusica(segundos, instrumental) {
+  const max = maxDuracionMusica(!!instrumental);
+  const modo = instrumental ? 'instrumental' : 'canción cantada';
+  return `${formatoDuracionMusica(segundos)} · máximo ${formatoDuracionMusica(max)} en ${modo}`;
+}
+
 export const GENEROS_CANCION = [
   ['Pop', 'Pop'],
   ['Electrónica/Techno', 'Electrónica/Techno'],
@@ -143,7 +184,7 @@ export const CAPACIDADES_IA = {
       { name: 'tema', tipo: 'text', label: 'Tema', required: true, placeholder: 'Ej: un anillo que vuelve a quien lo cuida' },
       { name: 'genero', tipo: 'select', label: 'Género', value: 'Balada romántica', options: GENEROS_CANCION, ancho: 'medio' },
       { name: 'tono', tipo: 'select', label: 'Tono', value: 'cercano', options: TONOS_LETRA, ancho: 'medio' },
-      { name: 'duracion_s', tipo: 'number', label: 'Duración de referencia (10–120 s)', min: 10, max: 120, value: 30 },
+      { name: 'duracion_s', tipo: 'number', label: 'Duración de referencia (30 s–6 min)', min: 30, max: 360, value: 30 },
     ],
     acciones: [
       { id: 'pasar-musica', etiqueta: '🎵 Usar esta letra en Música', oculto: true },
@@ -158,14 +199,15 @@ export const CAPACIDADES_IA = {
     ruta: 'musica',
     funcion: 'estudio-ia-musica',
     boton: 'Generar canción',
-    ayuda: 'Canción con letra o instrumental. Género y voz bastan para un pedido simple; el resto está en opciones avanzadas. Si subes una locución, al terminar se mezcla con la música (la música queda más baja). No se alarga el audio para fingir otra duración.',
+    ayuda: 'Canción con letra o instrumental. Elige de 30 segundos a 6 minutos si lleva voz, o hasta 8 minutos si es instrumental. Género y voz bastan para un pedido simple; el resto está en opciones avanzadas. Si subes una locución, al terminar se mezcla con la música (la música queda más baja). No se alarga el audio para fingir otra duración.',
     campos: [
       { name: 'tema', tipo: 'text', label: 'Tema', required: true, placeholder: 'De qué trata la canción' },
       { name: 'genero', tipo: 'select', label: 'Género', value: 'Pop', options: GENEROS_CANCION, ancho: 'medio' },
       { name: 'voz_tipo', tipo: 'select', label: 'Voz', value: 'femenina', options: VOCES_TIPO, ancho: 'medio' },
-      { name: 'duracion_s', tipo: 'number', label: 'Duración (10–120 s)', min: 10, max: 120, value: 30, ancho: 'medio' },
+      { name: 'duracion_s', tipo: 'duracion', label: 'Duración', min: 30, max: 360, value: 30, ancho: 'medio' },
       { name: 'formato', tipo: 'select', label: 'Formato', value: 'wav', options: [['wav', 'WAV'], ['mp3', 'MP3']], ancho: 'medio' },
       { name: 'letra', tipo: 'textarea', label: 'Letra (opcional)', placeholder: 'Vacío: la IA escribe la letra. O tráela desde la pestaña Letra.' },
+      { name: 'indicaciones_compositor', tipo: 'textarea', label: 'Indicaciones del compositor (opcional)', placeholder: 'Ej.: Inicio instrumental corto de piano, primera estrofa recitada, coro cantado con fuerza, solo de guitarra a la mitad y final instrumental largo con violín...' },
       { name: 'instrumental', tipo: 'checkbox', label: 'Instrumental, sin canto' },
       { name: 'registro_vocal', tipo: 'select', label: 'Registro vocal', value: '', options: REGISTROS_VOCALES, ancho: 'medio', avanzado: true },
       { name: 'estilo_vocal', tipo: 'select', label: 'Estilo vocal', value: '', options: ESTILOS_VOCALES, ancho: 'medio', avanzado: true },
@@ -441,8 +483,8 @@ export function cuerpoCliente(id, valores = {}) {
   if (id === 'letra') {
     const tema = String(valores.tema || '').trim();
     if (!tema) return { error: 'Escribe el tema de la letra.' };
-    const duracion = enteroEnRango(valores.duracion_s ?? 30, 10, 120);
-    if (!duracion.ok) return { error: 'La letra usa una duración de referencia de 10 a 120 segundos.' };
+    const duracion = enteroEnRango(valores.duracion_s ?? 30, 30, 360);
+    if (!duracion.ok) return { error: 'La letra usa una duración de referencia de 30 segundos a 6 minutos.' };
     const genero = String(valores.genero || '').trim();
     const cuerpo = {
       ruta: 'letra',
@@ -457,13 +499,20 @@ export function cuerpoCliente(id, valores = {}) {
   if (id === 'musica') {
     const tema = String(valores.tema || '').trim();
     const letra = String(valores.letra || '').trim();
-    const instrumental = valores.instrumental === true;
+    const voz = String(valores.voz_tipo || '').trim();
+    const instrumental = esPedidoInstrumental({ instrumental: valores.instrumental === true, voz_tipo: voz });
     if (!tema && !letra) return { error: 'Escribe el tema o la letra de la canción.' };
-    const duracion = enteroEnRango(valores.duracion_s ?? 30, 10, 120);
-    if (!duracion.ok) return { error: 'La canción acepta de 10 a 120 segundos. No se alarga ni se recorta en silencio.' };
+    const maxDuracion = maxDuracionMusica(instrumental);
+    const duracion = enteroEnRango(valores.duracion_s ?? 30, DURACION_MUSICA_MIN_S, maxDuracion);
+    if (!duracion.ok) {
+      return {
+        error: instrumental
+          ? 'La canción instrumental dura de 30 segundos a 8 minutos. No se alarga ni se recorta en silencio.'
+          : 'La canción cantada dura de 30 segundos a 6 minutos. No se alarga ni se recorta en silencio.',
+      };
+    }
     const genero = String(valores.genero || '').trim();
     const estilo = String(valores.estilo || '').trim();
-    const voz = String(valores.voz_tipo || '').trim();
     const cuerpo = {
       ruta: 'musica',
       tema: tema || letra.slice(0, 500),
@@ -495,6 +544,8 @@ export function cuerpoCliente(id, valores = {}) {
     if (tonalidad) cuerpo.tonalidad = tonalidad.slice(0, 40);
     if (energia) cuerpo.energia = energia.slice(0, 40);
     if (animo) cuerpo.animo = animo.slice(0, 40);
+    const indicaciones = String(valores.indicaciones_compositor || '').trim().slice(0, 2000);
+    if (indicaciones) cuerpo.indicaciones_compositor = indicaciones;
     return cuerpo;
   }
   if (id === 'partituras') {
@@ -626,7 +677,15 @@ function htmlCampo(campo, tabId) {
     return `<div class="grupo-control"><label for="${escaparHtml(id)}">${label}</label><select id="${escaparHtml(id)}" class="select-tipografia" data-campo="${escaparHtml(campo.name)}">${options}</select></div>`;
   }
   if (campo.tipo === 'textarea') {
-    return `<div class="grupo-control"><label for="${escaparHtml(id)}">${label}</label><textarea id="${escaparHtml(id)}" class="pizarra-letra" style="min-height:80px;" data-campo="${escaparHtml(campo.name)}" placeholder="${escaparHtml(campo.placeholder || '')}"></textarea></div>`;
+    const tope = campo.name === 'indicaciones_compositor' ? ' maxlength="2000"' : '';
+    return `<div class="grupo-control"><label for="${escaparHtml(id)}">${label}</label><textarea id="${escaparHtml(id)}" class="pizarra-letra" style="min-height:80px;" data-campo="${escaparHtml(campo.name)}" placeholder="${escaparHtml(campo.placeholder || '')}"${tope}></textarea></div>`;
+  }
+  if (campo.tipo === 'duracion') {
+    const min = campo.min ?? DURACION_MUSICA_MIN_S;
+    const max = campo.max ?? DURACION_MUSICA_CANTADA_MAX_S;
+    const value = campo.value ?? DURACION_MUSICA_MIN_S;
+    const lectura = textoLecturaDuracionMusica(value, false);
+    return `<div class="grupo-control estudio-ia-duracion"><label for="${escaparHtml(id)}">${label}</label><input type="range" id="${escaparHtml(id)}" class="estudio-ia-rango" data-campo="${escaparHtml(campo.name)}" min="${escaparHtml(min)}" max="${escaparHtml(max)}" step="1" value="${escaparHtml(value)}"><p class="estudio-ia-duracion-lectura" id="lectura-${escaparHtml(id)}" aria-live="polite">${escaparHtml(lectura)}</p></div>`;
   }
   if (campo.tipo === 'file') {
     return `<div class="grupo-control"><label for="${escaparHtml(id)}">${label}</label><input class="estudio-ia-archivo" type="file" id="${escaparHtml(id)}" data-campo="${escaparHtml(campo.name)}" accept="${escaparHtml(campo.accept || '')}"></div>`;
@@ -740,11 +799,11 @@ export async function sondearTrabajo(meta, {
 } = {}) {
   if (typeof pedir !== 'function') throw new Error('Falta la consulta del trabajo.');
   const inicio = Number(meta?.iniciado_en) || ahora();
-  const tope = Number(meta?.tope_ms) || 300000;
+  const tope = Number(meta?.tope_ms) || (meta?.ruta === 'musica' ? TOPE_SONDEO_MUSICA_MS : 300000);
   let vueltas = 0;
   while (ahora() - inicio < tope) {
     vueltas += 1;
-    if (vueltas > 500) throw new Error('La consulta del trabajo se detuvo.');
+    if (vueltas > 800) throw new Error('La consulta del trabajo se detuvo.');
     if (signal?.aborted) throw new Error('Generación cancelada.');
     await esperar(intervaloMs);
     if (signal?.aborted) throw new Error('Generación cancelada.');
@@ -1250,6 +1309,57 @@ function ponerEnPizarra(tabId, status) {
   if (status) status.textContent = 'Video añadido a la pizarra, con la duración que entregó la IA.';
 }
 
+export function modoInstrumentalDesdePanel(panel) {
+  if (!panel?.querySelector) return false;
+  const chk = panel.querySelector('[data-campo="instrumental"]');
+  const voz = panel.querySelector('[data-campo="voz_tipo"]');
+  return chk?.checked === true || String(voz?.value || '').trim() === 'instrumental';
+}
+
+export function sincronizarDuracionMusica(panel, { avisar } = {}) {
+  if (!panel?.querySelector) return null;
+  const rango = panel.querySelector('[data-campo="duracion_s"]');
+  if (!rango) return null;
+  const instrumental = modoInstrumentalDesdePanel(panel);
+  const max = maxDuracionMusica(instrumental);
+  const previo = Math.round(Number(rango.value) || DURACION_MUSICA_MIN_S);
+  rango.min = String(DURACION_MUSICA_MIN_S);
+  rango.max = String(max);
+  const ajuste = ajustarDuracionMusica(previo, instrumental);
+  rango.value = String(ajuste.valor);
+  const lectura = panel.querySelector('.estudio-ia-duracion-lectura');
+  if (lectura) lectura.textContent = textoLecturaDuracionMusica(ajuste.valor, instrumental);
+  if (ajuste.recortado && typeof avisar === 'function') {
+    avisar(`Las canciones cantadas llegan a ${formatoDuracionMusica(DURACION_MUSICA_CANTADA_MAX_S)}. Dejé la duración en ${formatoDuracionMusica(ajuste.valor)}.`);
+  }
+  return { ...ajuste, valorPrevio: previo };
+}
+
+function enlazarDuracionMusica(doc, hueco) {
+  const panel = doc.getElementById?.('panel-estudio-ia-musica');
+  if (!panel || !hueco) return;
+  const status = doc.getElementById?.('status-ia-musica');
+  const refrescar = (conAviso) => {
+    sincronizarDuracionMusica(panel, {
+      avisar: conAviso && status
+        ? (texto) => { status.textContent = texto; }
+        : undefined,
+    });
+  };
+  hueco.addEventListener('input', (ev) => {
+    if (!panel.contains(ev.target)) return;
+    if (ev.target?.dataset?.campo === 'duracion_s') refrescar(false);
+  });
+  hueco.addEventListener('change', (ev) => {
+    if (!panel.contains(ev.target)) return;
+    const campo = ev.target?.dataset?.campo;
+    if (campo === 'instrumental' || campo === 'voz_tipo' || campo === 'duracion_s') {
+      refrescar(campo === 'instrumental' || campo === 'voz_tipo');
+    }
+  });
+  refrescar(false);
+}
+
 function pestanaInicial(doc) {
   const panel = doc.querySelector('#seccion-estudio-viam .panel-estudio.activo');
   if (panel?.id?.startsWith('panel-estudio-')) return panel.id.slice('panel-estudio-'.length);
@@ -1266,6 +1376,7 @@ export function montarEstudio(doc = globalThis.document) {
   barra.innerHTML = htmlBarra(pestanasVisibles(), activa);
   hueco.innerHTML = htmlPanelesIa();
   barra.dataset.registro = '1';
+  enlazarDuracionMusica(doc, hueco);
   for (const cap of Object.values(CAPACIDADES_IA)) {
     if (!cap.pestana || !cap.almacenamiento) continue;
     try {
@@ -1354,6 +1465,9 @@ if (typeof globalThis !== 'undefined') {
     mensajeErrorEstudio,
     archivoABase64,
     cuerpoCliente,
+    formatoDuracionMusica,
+    ajustarDuracionMusica,
+    sincronizarDuracionMusica,
     htmlEntrega,
     enlacePartituras,
     aplicarEnlacePartituras,

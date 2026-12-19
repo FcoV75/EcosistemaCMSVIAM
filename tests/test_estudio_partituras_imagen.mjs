@@ -142,7 +142,7 @@ try {
     voz_tipo: 'instrumental',
     letra: 'la la',
     registro_vocal: 'tenor',
-    duracion_s: 20,
+    duracion_s: 30,
   });
   assert.equal(soloVoz.instrumental, true);
   assert.equal(soloVoz.letra, undefined);

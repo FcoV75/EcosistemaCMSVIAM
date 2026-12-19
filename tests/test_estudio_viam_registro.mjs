@@ -163,7 +163,7 @@ try {
     tema: 'sol',
     letra: 'la la',
     instrumental: true,
-    duracion_s: 20,
+    duracion_s: 30,
   });
   assert.equal(instrumental.instrumental, true);
   assert.equal(instrumental.letra, undefined);

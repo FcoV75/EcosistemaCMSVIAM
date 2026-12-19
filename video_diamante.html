@@ -349,6 +349,8 @@
         }
         .estudio-ia-pieza h3 { margin: 0 0 6px; color: #D4AF37; font-size: 1rem; }
         .estudio-ia-meta { font-size: 0.85rem; color: #E8DDB5; margin: 6px 0; line-height: 1.45; }
+        .estudio-ia-rango { width: 100%; accent-color: #D4AF37; margin-top: 6px; }
+        .estudio-ia-duracion-lectura { font-size: 0.85rem; color: #E8DDB5; margin: 6px 0 0; }
         a.estudio-ia-descarga { text-decoration: none; background: #1E90FF; }
         @media (max-width: 700px) {
             .tab-estudio { padding: 8px 10px; font-size: 0.82rem; }
@@ -824,8 +826,12 @@
                     <input id="alldiamante-tema" class="input-texto-premium" placeholder="Tema de la letra o la canción">
                     <input id="alldiamante-estilo" class="input-texto-premium" placeholder="Estilo o género" value="pop latino">
                     <label class="chk-movimiento"><input type="checkbox" id="alldiamante-instrumental"> Instrumental, sin canto</label>
-                    <label>Duración (10–120 s)<input type="number" id="alldiamante-duracion" min="10" max="120" value="30"></label>
-                    <p style="font-size:0.78rem;color:#BCB4B4;margin-top:6px;">Las canciones de AllDiamante duran 10–120 s. Para armarlas en el video gratuito, el audio final debe quedar entre 5 y 8 s; Premium acepta hasta 1 hora.</p>
+                    <label for="alldiamante-duracion">Duración</label>
+                    <input type="range" id="alldiamante-duracion" class="estudio-ia-rango" min="30" max="360" value="30" step="1">
+                    <p id="alldiamante-duracion-lectura" class="estudio-ia-duracion-lectura">0:30 · máximo 6:00 en canción cantada</p>
+                    <label for="alldiamante-indicaciones">Indicaciones del compositor (opcional)</label>
+                    <textarea id="alldiamante-indicaciones" class="pizarra-letra" maxlength="2000" style="min-height:70px;" placeholder="Ej.: Inicio instrumental corto de piano, primera estrofa recitada, coro cantado con fuerza, solo de guitarra a la mitad y final instrumental largo con violín..."></textarea>
+                    <p style="font-size:0.78rem;color:#BCB4B4;margin-top:6px;">Las canciones duran de 30 segundos a 6 minutos si llevan voz, o hasta 8 minutos si son instrumentales. Para armarlas en el video gratuito, el audio final debe quedar entre 5 y 8 s; Premium acepta hasta 1 hora.</p>
                 </div>
                 <div id="alldiamante-director" style="display:none;">
                     <p style="font-size:0.82rem;color:#E8DDB5;">Una pieza tarda unos 10–20 minutos. Puedes cerrar la página: el trabajo queda en este navegador y puedes volver a consultarlo.</p>

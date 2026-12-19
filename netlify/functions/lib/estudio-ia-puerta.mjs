@@ -22,7 +22,7 @@ export const RUTAS_IA = {
   transcribir: { clase: 'voz', ruta: 'transcribir', accion: 'estudio_ia_transcribir', topeMs: 5 * 60 * 1000 },
   avatar: { clase: 'voz', ruta: 'avatar', accion: 'estudio_ia_avatar', topeMs: 8 * 60 * 1000 },
   letra: { clase: 'musica', ruta: 'letra', accion: 'estudio_ia_letra', topeMs: 5 * 60 * 1000 },
-  musica: { clase: 'musica', ruta: 'musica', accion: 'estudio_ia_musica', topeMs: 8 * 60 * 1000 },
+  musica: { clase: 'musica', ruta: 'musica', accion: 'estudio_ia_musica', topeMs: 20 * 60 * 1000 },
   mezcla: { clase: 'musica', ruta: 'mezcla', accion: 'estudio_ia_mezcla', topeMs: 5 * 60 * 1000 },
   partituras: { clase: 'musica', ruta: 'partituras', accion: 'estudio_ia_partituras', topeMs: 15 * 60 * 1000 },
   imagen: { clase: 'musica', ruta: 'imagen', accion: 'estudio_ia_imagen', topeMs: 8 * 60 * 1000 },
@@ -295,7 +295,7 @@ export function cuerpoPuerta(ruta, body = {}) {
       tema,
       estilo: String(body.estilo || genero || 'balada').slice(0, 80),
       idioma: 'es',
-      duracion_s: Math.max(10, Math.min(120, Math.round(Number(body.duracion_s) || 30))),
+      duracion_s: Math.max(30, Math.min(360, Math.round(Number(body.duracion_s) || 30))),
       tono: String(body.tono || 'cercano').slice(0, 40),
     };
     if (genero) out.genero = genero;
@@ -304,21 +304,22 @@ export function cuerpoPuerta(ruta, body = {}) {
   if (ruta === 'musica') {
     const tema = String(body.tema || body.letra || '').trim().slice(0, 4000);
     if (!tema) return { error: 'Escribe el tema o la letra de la canción.' };
+    const voz = String(body.voz_tipo || '').trim().slice(0, 40);
+    const instrumental = body.instrumental === true || voz === 'instrumental';
+    const maxDuracion = instrumental ? 480 : 360;
     const out = {
       tema: String(body.tema || '').trim().slice(0, 500) || tema.slice(0, 500),
       estilo: String(body.estilo || body.genero || 'pop latino').slice(0, 80),
-      duracion_s: Math.max(10, Math.min(120, Math.round(Number(body.duracion_s) || 30))),
-      instrumental: body.instrumental === true,
+      duracion_s: Math.max(30, Math.min(maxDuracion, Math.round(Number(body.duracion_s) || 30))),
+      instrumental,
       formato: body.formato === 'mp3' ? 'mp3' : 'wav',
     };
     if (body.letra && !out.instrumental) out.letra = String(body.letra).slice(0, 4000);
     if (body.genero) out.genero = String(body.genero).slice(0, 80);
-    const voz = String(body.voz_tipo || '').trim().slice(0, 40);
     if (voz) out.voz_tipo = voz;
-    if (voz === 'instrumental') {
-      out.instrumental = true;
-      delete out.letra;
-    }
+    if (out.instrumental) delete out.letra;
+    const indicaciones = String(body.indicaciones_compositor || '').trim().slice(0, 2000);
+    if (indicaciones) out.indicaciones_compositor = indicaciones;
     const variante = String(body.variante_vocal || '').trim().slice(0, 80);
     if (variante && !out.instrumental) out.variante_vocal = variante;
     const instrumentos = listaCorta(body.instrumentacion);
