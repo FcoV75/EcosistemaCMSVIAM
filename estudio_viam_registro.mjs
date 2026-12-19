@@ -169,6 +169,36 @@ const TONOS_LETRA = [
   ['festivo', 'Festivo'],
 ];
 
+export {
+  VOCES_IA,
+  EMOCIONES_IA,
+  VOZ_IA_DEFECTO,
+  EMOCION_IA_DEFECTO,
+  VELOCIDAD_IA_MIN,
+  VELOCIDAD_IA_MAX,
+  resolverVozIa,
+  resolverEmocionIa,
+  clampVelocidadIa,
+  opcionesVocesIaAgrupadas,
+  opcionesEmocionesIa,
+  estiloRespaldoVoz,
+} from './netlify/functions/lib/estudio-voz-catalogo.mjs';
+
+import {
+  VOCES_IA,
+  EMOCIONES_IA,
+  VOZ_IA_DEFECTO,
+  EMOCION_IA_DEFECTO,
+  VELOCIDAD_IA_MIN,
+  VELOCIDAD_IA_MAX,
+  opcionesVocesIaAgrupadas,
+  opcionesEmocionesIa,
+  resolverVozIa,
+  resolverEmocionIa,
+  clampVelocidadIa,
+  estiloRespaldoVoz,
+} from './netlify/functions/lib/estudio-voz-catalogo.mjs';
+
 export const CAPACIDADES_IA = {
   letra: {
     id: 'letra',
@@ -274,6 +304,9 @@ export const CAPACIDADES_IA = {
     campos: [
       { name: 'medio_base64', tipo: 'file', accept: 'image/*,video/mp4,video/webm', label: 'Foto o video del avatar', required: true },
       { name: 'texto', tipo: 'textarea', label: 'Texto que debe decir', placeholder: 'O sube un audio debajo, si ya tienes la voz.' },
+      { name: 'voz', tipo: 'select', label: 'Voz y tesitura', value: VOZ_IA_DEFECTO, options: opcionesVocesIaAgrupadas(), ancho: 'medio' },
+      { name: 'emocion', tipo: 'select', label: 'Emoción / tono vocal', value: EMOCION_IA_DEFECTO, options: opcionesEmocionesIa(), ancho: 'medio' },
+      { name: 'velocidad', tipo: 'number', label: 'Velocidad (0.75–1.35)', min: VELOCIDAD_IA_MIN, max: VELOCIDAD_IA_MAX, step: 0.05, value: 1, ancho: 'medio' },
       { name: 'audio_base64', tipo: 'file', accept: 'audio/*', label: 'Audio (si no escribes el texto)' },
     ],
     acciones: [
@@ -579,7 +612,13 @@ export function cuerpoCliente(id, valores = {}) {
     const audio = String(valores.audio_base64 || '');
     if (!medio) return { error: 'Sube una foto o un video para el avatar.' };
     if (!texto && !audio) return { error: 'Escribe el texto o sube el audio que debe decir el avatar.' };
-    const cuerpo = { ruta: 'avatar' };
+    const cuerpo = {
+      ruta: 'avatar',
+      voz: resolverVozIa(valores.voz),
+      emocion: resolverEmocionIa(valores.emocion),
+    };
+    const velocidad = clampVelocidadIa(valores.velocidad);
+    if (velocidad !== undefined) cuerpo.velocidad = velocidad;
     if (tipo.startsWith('video/')) cuerpo.video_base64 = medio;
     else cuerpo.imagen_base64 = medio;
     if (texto) cuerpo.texto = texto;
@@ -670,9 +709,15 @@ function htmlCampo(campo, tabId) {
     return `<fieldset class="estudio-ia-instrumentos"><legend>${label}</legend>${boxes}</fieldset>`;
   }
   if (campo.tipo === 'select') {
-    const options = (campo.options || []).map(([valor, texto]) => {
+    const pintarOpcion = ([valor, texto]) => {
       const selected = String(valor) === String(campo.value ?? '') ? ' selected' : '';
       return `<option value="${escaparHtml(valor)}"${selected}>${escaparHtml(texto)}</option>`;
+    };
+    const options = (campo.options || []).map((item) => {
+      if (item && item.grupo && Array.isArray(item.opciones)) {
+        return `<optgroup label="${escaparHtml(item.grupo)}">${item.opciones.map(pintarOpcion).join('')}</optgroup>`;
+      }
+      return pintarOpcion(item);
     }).join('');
     return `<div class="grupo-control"><label for="${escaparHtml(id)}">${label}</label><select id="${escaparHtml(id)}" class="select-tipografia" data-campo="${escaparHtml(campo.name)}">${options}</select></div>`;
   }
@@ -1877,6 +1922,14 @@ if (typeof globalThis !== 'undefined') {
     mensajeErrorEstudio,
     archivoABase64,
     cuerpoCliente,
+    VOCES_IA,
+    EMOCIONES_IA,
+    resolverVozIa,
+    resolverEmocionIa,
+    clampVelocidadIa,
+    opcionesVocesIaAgrupadas,
+    opcionesEmocionesIa,
+    estiloRespaldoVoz,
     formatoDuracionMusica,
     ajustarDuracionMusica,
     sincronizarDuracionMusica,

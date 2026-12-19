@@ -6,6 +6,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 import { normalizarUrlIa } from './estudio-ia-privada.mjs';
+import { cuerpoVozCatalogo } from './estudio-voz-catalogo.mjs';
 
 const WORKSPACE = 'fcov75';
 const APP = 'ia-privada-estudio';
@@ -262,7 +263,12 @@ export function cuerpoPuerta(ruta, body = {}) {
   if (ruta === 'voz') {
     const texto = String(body.texto || '').trim().slice(0, 4000);
     if (!texto) return { error: 'Escribe el texto de la locución.' };
-    const out = { texto, voz: 'es-mx', idioma: 'es', formato: body.formato === 'mp3' ? 'mp3' : 'wav' };
+    const out = {
+      texto,
+      idioma: 'es',
+      formato: body.formato === 'mp3' ? 'mp3' : 'wav',
+      ...cuerpoVozCatalogo(body),
+    };
     const ref = recortarB64(body.audio_referencia_base64);
     if (body.audio_referencia_base64 && !ref) return { error: 'El audio de referencia es demasiado grande.' };
     if (ref) out.audio_referencia_base64 = ref;
@@ -280,7 +286,7 @@ export function cuerpoPuerta(ruta, body = {}) {
     const texto = String(body.texto || '').trim().slice(0, 2000);
     if (!imagen && !video) return { error: 'Sube una foto o un video para el avatar.' };
     if (!texto && !audio) return { error: 'Escribe el texto o sube el audio que debe decir.' };
-    const out = { voz: 'es-mx', idioma: 'es' };
+    const out = { idioma: 'es', ...cuerpoVozCatalogo(body) };
     if (video) out.video_base64 = video;
     else out.imagen_base64 = imagen;
     if (texto) out.texto = texto;
@@ -686,6 +692,10 @@ export async function consultarTrabajoIa({
   if (Array.isArray(data.segmentos)) entrega.segmentos = data.segmentos.slice(0, 400);
   if (data.duracion_s) entrega.duracion_s = data.duracion_s;
   if (Array.isArray(data.etapas)) entrega.etapas = data.etapas;
+  if (data.voz_id) entrega.voz_id = String(data.voz_id).slice(0, 40);
+  if (data.voz_etiqueta) entrega.voz_etiqueta = String(data.voz_etiqueta).slice(0, 80);
+  if (data.tesitura) entrega.tesitura = String(data.tesitura).slice(0, 80);
+  if (data.emocion) entrega.emocion = String(data.emocion).slice(0, 40);
   if (ruta === 'imagen') return adjuntarImagen(entrega, data, trabajoId);
   if (ruta === 'partituras') return adjuntarPartituras(entrega, data, trabajoId);
   return entrega;

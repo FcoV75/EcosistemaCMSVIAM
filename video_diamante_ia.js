@@ -147,6 +147,10 @@ async function generarAllDiamante() {
     try {
         const body = { ruta: cual };
         if (cual === "voz" || cual === "avatar") body.texto = document.getElementById("alldiamante-texto")?.value || "";
+        if (cual === "voz" || cual === "avatar") {
+            body.voz = document.getElementById("alldiamante-voz-estilo")?.value || "mujer-calida";
+            body.emocion = document.getElementById("alldiamante-voz-emocion")?.value || "neutral";
+        }
         if (cual === "voz" && document.getElementById("alldiamante-clonar")?.checked) {
             body.audio_referencia_base64 = await archivoABase64(document.getElementById("alldiamante-ref")?.files?.[0]);
         }

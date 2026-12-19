@@ -19,6 +19,7 @@ import {
   envolverTextoTtsGemini,
   envolverTextoTtsGeminiAlt,
 } from './lib/estudio-voz-helpers.mjs';
+import { estiloRespaldoVoz } from './lib/estudio-voz-catalogo.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -614,7 +615,8 @@ export default async (req) => {
       return jsonResponse({ error: 'Escribe el texto que quieres convertir a voz.' }, 400);
     }
 
-    const estilo = String(body.voz || body.estilo || 'femenina').toLowerCase();
+    const estiloPedido = String(body.voz || body.estilo || 'femenina').toLowerCase();
+    const estilo = VOCES_GEMINI[estiloPedido] ? estiloPedido : estiloRespaldoVoz(estiloPedido);
     const geminiKey = process.env.GEMINI_API_KEY || '';
     const groqKey = process.env.GROQ_API_KEY || '';
     const falKey = process.env.FAL_KEY || process.env.FAL_API_KEY || '';
