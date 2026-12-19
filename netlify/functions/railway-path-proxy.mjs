@@ -3,7 +3,9 @@ import {
   proxyToRailway,
   relayRailwayResponse,
   jsonResponse,
+  encabezadosPlan,
 } from './lib/railway-guard.mjs';
+import { validarInicioRender } from './lib/estudio-limites.mjs';
 
 const ALLOWED_PREFIXES = ['/health', '/renderizar', '/transcribir', '/estudio', '/status', '/descargar'];
 
@@ -21,6 +23,24 @@ const ACTION_BY_PATH = [
 function actionForPath(path) {
   const item = ACTION_BY_PATH.find((entry) => entry.match(path));
   return item?.action || null;
+}
+
+function reescribirInicioRender(body, payload) {
+  if (!body || body.byteLength === 0) {
+    return { ok: false, status: 400, error: 'Falta la configuración del render.' };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return { ok: false, status: 400, error: 'JSON de render inválido.' };
+  }
+  const chequeo = validarInicioRender(parsed, payload);
+  if (!chequeo.ok) {
+    return { ok: false, status: 403, error: chequeo.error, upgrade: !!chequeo.upgrade };
+  }
+  const encoded = new TextEncoder().encode(JSON.stringify(chequeo.body));
+  return { ok: true, body: encoded };
 }
 
 export default async (req) => {
@@ -44,7 +64,7 @@ export default async (req) => {
 
     const contentType = req.headers.get('content-type') || '';
     const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
-    const body = hasBody ? await req.arrayBuffer() : undefined;
+    let body = hasBody ? await req.arrayBuffer() : undefined;
     if (body && body.byteLength > 5.5 * 1024 * 1024) {
       return jsonResponse(
         {
@@ -54,10 +74,18 @@ export default async (req) => {
         413,
       );
     }
+    if (path === '/renderizar/iniciar' && req.method === 'POST') {
+      const reescrito = reescribirInicioRender(body, guard.payload);
+      if (!reescrito.ok) {
+        return jsonResponse({ error: reescrito.error, upgrade: !!reescrito.upgrade }, reescrito.status);
+      }
+      body = reescrito.body;
+    }
     const upstream = await proxyToRailway(path, {
       method: req.method,
       body,
-      contentType,
+      contentType: path === '/renderizar/iniciar' ? 'application/json' : contentType,
+      extraHeaders: guard.payload ? encabezadosPlan(guard.payload) : {},
     });
     return relayRailwayResponse(upstream);
   } catch (err) {

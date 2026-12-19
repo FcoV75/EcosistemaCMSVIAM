@@ -11,6 +11,8 @@ import hmac
 import io
 import wave
 
+from limites_video import aplicar_plan_a_config, validar_render_plan
+
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100 MB
 
@@ -86,8 +88,35 @@ def _limpiar_sesiones_render():
             del RENDER_SESIONES[sid]
 
 
+def _plan_video_desde_request(config_data=None):
+    header = (request.headers.get("X-Ecosistema-Plan") or "").strip().lower()
+    if header in ("free", "premium", "propietario"):
+        return header
+    if RAILWAY_INTERNAL_SECRET:
+        return "free"
+    config_data = config_data or {}
+    if config_data.get("es_propietario"):
+        return "propietario"
+    if config_data.get("es_premium"):
+        return "premium"
+    return "free"
+
+
+def _preparar_config_con_plan(config_data, audio_path):
+    plan = _plan_video_desde_request(config_data)
+    aplicar_plan_a_config(config_data, plan)
+    duracion = _medir_duracion_audio_estricta(audio_path)
+    ok, error = validar_render_plan(config_data, duracion, plan)
+    if not ok:
+        return {"error": error, "upgrade": plan == "free"}, 403
+    return None, None
+
+
 def _iniciar_render_core(config_data, audio_path):
     global ESTADO_RENDER
+    rechazo, codigo = _preparar_config_con_plan(config_data, audio_path)
+    if rechazo:
+        return rechazo, codigo
     if ESTADO_RENDER["status"] == "procesando":
         return {"message": "Hay un proceso de renderizado en curso.", "status": "procesando"}, 202
 
@@ -298,6 +327,11 @@ def _resolver_ffmpeg_bin():
 
 
 def _medir_duracion_audio(ruta, ffmpeg_bin=None):
+    medida = _medir_duracion_audio_estricta(ruta, ffmpeg_bin)
+    return medida if medida is not None else 180.0
+
+
+def _medir_duracion_audio_estricta(ruta, ffmpeg_bin=None):
     try:
         from mutagen import File as MutagenFile
         meta = MutagenFile(ruta)
@@ -306,7 +340,7 @@ def _medir_duracion_audio(ruta, ffmpeg_bin=None):
     except Exception:
         pass
     ffmpeg_bin = ffmpeg_bin or _resolver_ffmpeg_bin()
-    if ffmpeg_bin and os.path.exists(ruta):
+    if ffmpeg_bin and ruta and os.path.exists(ruta):
         try:
             res = subprocess.run([ffmpeg_bin, "-i", ruta], capture_output=True, text=True, check=False)
             m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", (res.stderr or "") + (res.stdout or ""))
@@ -315,7 +349,7 @@ def _medir_duracion_audio(ruta, ffmpeg_bin=None):
                 return int(h) * 3600 + int(mn) * 60 + float(s)
         except Exception:
             pass
-    return 180.0
+    return None
 
 
 def _preparar_audio_groq(ruta_entrada):
@@ -718,12 +752,12 @@ def estudio_generar_voz():
         isinstance(raw_max, (int, float)) and not math.isfinite(float(raw_max))
     ):
         # Propietario / solo_tts: sin tope artificial de 240 s.
-        max_seg = None if (es_owner or solo_tts) else max(8, min(240, int(raw_max or 30)))
+        max_seg = None if (es_owner or solo_tts) else max(5, min(240, int(raw_max or 8)))
     else:
         try:
-            max_seg = max(8, min(240, int(raw_max)))
+            max_seg = max(5, min(240, int(raw_max)))
         except (TypeError, ValueError):
-            max_seg = 30
+            max_seg = 8
 
     palabras = texto.split()
     recortado = False
@@ -886,7 +920,7 @@ def estudio_generar_clip():
     if not prompt:
         return jsonify({"error": "Describe el clip que quieres generar."}), 400
     duracion = int(body.get("duracionSeg") or body.get("duracion") or 8)
-    duracion = max(8, min(12, duracion))
+    duracion = max(5, min(12, duracion))
     prompt_en = (
         f"SFW fully clothed. MUST INCLUDE: {prompt}. Photorealistic cinematic 16:9 film plate of the EXACT user scene. "
         "OBEY THIS SCENE EXACTLY. If volcano/eruption/lightning: show ash, lava, lightning and drama — "
@@ -970,11 +1004,15 @@ def iniciar_render_sesion():
     if not sid or sid not in RENDER_SESIONES:
         return jsonify({"error": "Sesión inválida o expirada."}), 400
     try:
-        sesion = RENDER_SESIONES.pop(sid)
+        sesion = RENDER_SESIONES.get(sid)
         config_data = _construir_config_desde_json(body)
         audio_path = _asignar_archivos_a_config(config_data, sesion["files"])
         if not audio_path or not os.path.exists(audio_path):
             return jsonify({"error": "Falta el archivo de audio en la sesión."}), 400
+        rechazo, codigo_rechazo = _preparar_config_con_plan(config_data, audio_path)
+        if rechazo:
+            return jsonify(rechazo), codigo_rechazo
+        RENDER_SESIONES.pop(sid, None)
         payload, code = _iniciar_render_core(config_data, audio_path)
         return jsonify(payload), code
     except Exception as exc:

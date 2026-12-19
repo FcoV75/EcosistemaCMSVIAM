@@ -30,17 +30,17 @@ Requiere instalar en tu PC:
 
 | Plan | Duración del video | Imágenes | Videos | Renders/día |
 |------|--------------------|----------|--------|-------------|
-| Gratuito | 8 s – 4 min | 10 | 2 | 3 |
-| Premium | 8 s – 1 h | 30 | ilimitado* | 10 |
+| Gratuito | 5 s – 8 s | 3 | 1 | 3 |
+| Premium | 5 s – 1 h | 30 | ilimitado* | 10 |
 
 ### Estudio VIAM Creativo
 
 | Función | Gratuito | Premium |
 |---------|----------|---------|
 | Imagen HD + discurso | 5/día | 20/día |
-| Voz IA (texto a voz) | 30 s/toma · 3/día | hasta 4 min/toma · 20/día |
+| Voz IA (texto a voz) | 8 s/toma · 3/día | hasta 4 min/toma · 20/día |
 | Movimiento Ken Burns | 5 imágenes/día | 30/día |
-| Clip IA corto | 8 s · 1/día | 8–12 s · 5/día |
+| Clip IA corto | 5–8 s · 1/día | 5–12 s · 5/día |
 | MIDI | mismos límites de audio del plan | mismos límites de audio del plan |
 
 La voz IA y el clip corto son tomas generativas. El video armado de hasta 1 h (Premium) se construye con tu audio, MIDI o esa locución, no con una hora de IA continua.

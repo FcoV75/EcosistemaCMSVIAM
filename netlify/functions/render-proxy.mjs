@@ -3,6 +3,7 @@ import {
   proxyToRailway,
   relayRailwayResponse,
   jsonResponse,
+  encabezadosPlan,
 } from './lib/railway-guard.mjs';
 
 export default async (req) => {
@@ -24,6 +25,7 @@ export default async (req) => {
       method: 'POST',
       body,
       contentType,
+      extraHeaders: encabezadosPlan(guard.payload),
     });
     return relayRailwayResponse(upstream);
   } catch (err) {

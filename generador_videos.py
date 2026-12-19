@@ -832,17 +832,17 @@ def generar_video_cloud():
         if not mezclado_ok:
             print("Aviso: no se pudo mezclar el fondo; el video usará solo la locución.")
     duracion_audio = obtener_duracion_audio(ruta_audio, ffmpeg_bin)
-    if 0 < duracion_audio < 8.0:
-        padded = "/tmp/audio_min8.mp3"
+    if 0 < duracion_audio < 5.0:
+        padded = "/tmp/audio_min5.mp3"
         pad = subprocess.run(
-            [ffmpeg_bin, "-y", "-i", ruta_audio, "-af", "apad", "-t", "8",
+            [ffmpeg_bin, "-y", "-i", ruta_audio, "-af", "apad", "-t", "5",
              "-c:a", "libmp3lame", "-b:a", "192k", padded],
             capture_output=True, text=True, check=False,
         )
         if pad.returncode == 0 and os.path.exists(padded) and os.path.getsize(padded) > 800:
             ruta_audio = padded
-            duracion_audio = 8.0
-            print("Audio corto: se rellenó a 8 s para no bloquear el render.")
+            duracion_audio = 5.0
+            print("Audio corto: se rellenó a 5 s para no bloquear el render.")
     print(f"Duración audio: {duracion_audio:.2f}s | FPS: {FPS} | Pista: {nombre_pista}")
 
     palabras_sub = preparar_palabras_subtitulo(
@@ -861,8 +861,8 @@ def generar_video_cloud():
 
     conteo = max(1, len(segmentos))
     duracion_por_segmento = duracion_audio / conteo if duracion_audio > 0 else 5.0
-    if duracion_por_segmento < 2.0:
-        duracion_por_segmento = 2.0
+    if duracion_por_segmento < 0.8:
+        duracion_por_segmento = 0.8
 
     fourcc = cv2.VideoWriter_fourcc(*'mp4v')
     ruta_video_puro = "/tmp/visual_temp_raw.mp4"
