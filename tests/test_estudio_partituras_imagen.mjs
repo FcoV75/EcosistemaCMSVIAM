@@ -212,10 +212,13 @@ try {
   assert.equal(entrega.includes('30 s'), false);
   assert.match(entrega, /Partitura General \(Director\)/);
   assert.match(entrega, /Violin I/);
-  assert.match(entrega, /PDF imprimible/);
-  assert.match(entrega, /MusicXML editable/);
-  assert.match(entrega, /MIDI/);
-  assert.match(entrega, /partituras\.zip/);
+  assert.match(entrega, /Descargar PDF/);
+  assert.match(entrega, /Descargar MusicXML/);
+  assert.match(entrega, /Descargar MIDI/);
+  assert.match(entrega, /Descargar partituras/);
+  assert.match(entrega, /data-descarga="paquete"/);
+  assert.equal(entrega.includes('data:application'), false);
+  assert.equal(/href="data:/.test(entrega), false);
   assert.match(entrega, /Open-Unmix-umxhq/);
   assert.match(entrega, /MIT/);
   assert.match(entrega, /Basic-Pitch/);
@@ -233,8 +236,10 @@ try {
   });
   assert.match(foto, /<img /);
   assert.match(foto, /FLUX\.2-klein-4B/);
-  assert.match(foto, /Descargar PNG/);
-  assert.match(foto, /estudio-flux\.png/);
+  assert.match(foto, /Descargar imagen/);
+  assert.match(foto, /data-descarga="imagen"/);
+  assert.match(foto, /data-mime="image\/png"/);
+  assert.equal(/href="data:/.test(foto), false);
   assert.equal(foto.includes('Duración real'), false);
 
   const enlace = enlacePartituras({

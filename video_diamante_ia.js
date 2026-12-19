@@ -104,9 +104,13 @@ async function sondearIa(meta, status, signal) {
     });
 }
 
-function mostrarResultado(data) {
+function mostrarResultado(data, capacidad) {
     const caja = document.getElementById("alldiamante-preview");
     if (!caja) return;
+    if (globalThis.EstudioViam?.pintarResultado) {
+        globalThis.EstudioViam.pintarResultado(caja, data, { capacidad: capacidad || data?.ruta || "" });
+        return;
+    }
     caja.innerHTML = "";
     const b64 = data.audio_base64 || data.video_base64;
     const url = data.audio_url || data.video_url;
@@ -190,7 +194,7 @@ async function generarAllDiamante() {
         if (cual === "director") localStorage.setItem(CLAVE_DIRECTOR, JSON.stringify(meta));
         const final = await sondearIa(meta, status);
         if (cual === "director") localStorage.removeItem(CLAVE_DIRECTOR);
-        mostrarResultado(final);
+        mostrarResultado(final, cual);
         if (status) status.textContent = "Listo.";
     } catch (err) {
         if (status) status.textContent = err.message || "La IA privada no respondió.";
@@ -212,7 +216,7 @@ function prepararAllDiamante() {
             const meta = JSON.parse(crudo);
             const final = await sondearIa(meta, status);
             localStorage.removeItem(CLAVE_DIRECTOR);
-            mostrarResultado(final);
+            mostrarResultado(final, "director");
             if (status) status.textContent = "La pieza del director está lista.";
         } catch (err) {
             if (status) status.textContent = err.message;
