@@ -20,6 +20,31 @@ function archivoABase64(file, maxBytes = 4_000_000) {
     });
 }
 
+function formatoDuracionAllDiamante(segundos) {
+    const n = Math.max(0, Math.round(Number(segundos) || 0));
+    return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+}
+
+function sincronizarDuracionAllDiamante(avisar) {
+    const rango = document.getElementById("alldiamante-duracion");
+    const lectura = document.getElementById("alldiamante-duracion-lectura");
+    if (!rango) return;
+    const instrumental = !!document.getElementById("alldiamante-instrumental")?.checked;
+    const max = instrumental ? 480 : 360;
+    const previo = Math.round(Number(rango.value) || 30);
+    rango.min = "30";
+    rango.max = String(max);
+    let valor = Math.max(30, Math.min(max, previo));
+    rango.value = String(valor);
+    if (lectura) {
+        lectura.textContent = `${formatoDuracionAllDiamante(valor)} · máximo ${formatoDuracionAllDiamante(max)} en ${instrumental ? "instrumental" : "canción cantada"}`;
+    }
+    if (avisar && previo > max) {
+        const status = document.getElementById("status-alldiamante");
+        if (status) status.textContent = `Las canciones cantadas llegan a 6:00. Dejé la duración en ${formatoDuracionAllDiamante(valor)}.`;
+    }
+}
+
 function pintarHerramienta() {
     const cual = document.getElementById("alldiamante-herramienta")?.value || "voz";
     const mostrar = (id, si) => {
@@ -30,6 +55,7 @@ function pintarHerramienta() {
     mostrar("alldiamante-archivos", cual === "transcribir" || cual === "avatar" || cual === "mezcla");
     mostrar("alldiamante-cancion", cual === "letra" || cual === "musica");
     mostrar("alldiamante-director", cual === "director");
+    sincronizarDuracionAllDiamante(false);
 }
 
 function pintarEtapas(etapas) {
@@ -134,8 +160,13 @@ async function generarAllDiamante() {
         if (cual === "letra" || cual === "musica") {
             body.tema = document.getElementById("alldiamante-tema")?.value || "";
             body.estilo = document.getElementById("alldiamante-estilo")?.value || "";
+            sincronizarDuracionAllDiamante(false);
             body.duracion_s = Number(document.getElementById("alldiamante-duracion")?.value) || 30;
             body.instrumental = !!document.getElementById("alldiamante-instrumental")?.checked;
+            if (cual === "musica") {
+                const indicaciones = String(document.getElementById("alldiamante-indicaciones")?.value || "").trim().slice(0, 2000);
+                if (indicaciones) body.indicaciones_compositor = indicaciones;
+            }
         }
         if (cual === "mezcla") {
             body.voz_base64 = await archivoABase64(document.getElementById("alldiamante-archivo")?.files?.[0]);
@@ -170,6 +201,8 @@ async function generarAllDiamante() {
 
 function prepararAllDiamante() {
     document.getElementById("alldiamante-herramienta")?.addEventListener("change", pintarHerramienta);
+    document.getElementById("alldiamante-duracion")?.addEventListener("input", () => sincronizarDuracionAllDiamante(false));
+    document.getElementById("alldiamante-instrumental")?.addEventListener("change", () => sincronizarDuracionAllDiamante(true));
     document.getElementById("btn-alldiamante")?.addEventListener("click", generarAllDiamante);
     document.getElementById("btn-alldiamante-reanudar")?.addEventListener("click", async () => {
         const crudo = localStorage.getItem(CLAVE_DIRECTOR);
