@@ -494,7 +494,8 @@
         </div>
 
         <div class="banner-upgrade" id="banner-upgrade">
-            <strong>💎 Video Diamante Premium</strong> — Videos de 8 segundos a 1 hora · 10 renders/día · 30 imágenes<br>
+            <strong>Plan gratuito:</strong> crea un video de <strong>5 a 8 segundos</strong> en alta calidad (1280×720), con imagen, voz, MIDI, clip IA y movimiento Ken Burns.<br>
+            <strong>💎 Premium desbloquea</strong> videos de hasta 1 hora, escenas múltiples (30 imágenes), voz de 4 min, clips de 5–12 s, 10 renders/día y sin marca de agua.<br>
             <button type="button" class="btn-premium-plan" id="btn-plan-mensual">$300 MXN / mes</button>
             <button type="button" class="btn-premium-plan" id="btn-plan-anual">$3,000 MXN / año (2 meses de regalo)</button>
             <button type="button" class="btn-miembro-activo" id="btn-ya-soy-miembro">🔑 Ya soy miembro Premium</button>
@@ -504,8 +505,8 @@
             <h2>💎 Bienvenido a Video Diamante Premium</h2>
             <p id="premium-welcome-msg" style="color:#FFFD00;font-weight:bold;font-size:0.95rem;"></p>
             <div class="premium-beneficios" id="premium-beneficios-texto">
-                Tu espacio completo está desbloqueado: videos de <strong>8 segundos a 1 hora</strong>, hasta <strong>10 renders/día</strong>,
-                pizarra de <strong>30 imágenes</strong>, Estudio VIAM con <strong>voz IA</strong> (hasta 4 min), <strong>movimiento cinematográfico</strong> y <strong>clips IA de 8–12 s</strong>, subtítulos karaoke, tipografía XXL y opción sin marca de agua.
+                Tu espacio completo está desbloqueado: videos de <strong>5 segundos a 1 hora</strong>, hasta <strong>10 renders/día</strong>,
+                pizarra de <strong>30 imágenes</strong> y escenas múltiples, Estudio VIAM con <strong>voz IA</strong> (hasta 4 min), <strong>movimiento cinematográfico</strong> y <strong>clips IA de 5–12 s</strong>, subtítulos karaoke, tipografía XXL y opción sin marca de agua.
             </div>
             <div class="premium-acciones">
                 <button type="button" class="btn-accion-premium" id="btn-guia-premium">📖 Guía instructiva</button>
@@ -537,7 +538,7 @@
 
         <div class="seccion-panel">
             <h2>🎵 Rieles de audio — locución y fondo por separado</h2>
-            <p style="font-size:0.85rem;color:#BCB4B4;margin-bottom:8px;">Riel 1: locución o texto a voz. Riel 2: MP3 o MIDI. Escucha la mezcla y ajusta volúmenes <strong>antes</strong> de renderizar; esos mismos niveles van al video.</p>
+            <p id="hint-rieles-audio" style="font-size:0.85rem;color:#BCB4B4;margin-bottom:8px;">Riel 1: locución o texto a voz. Riel 2: MP3 o MIDI. Escucha la mezcla y ajusta volúmenes <strong>antes</strong> de renderizar; esos mismos niveles van al video. Plan gratuito: audio de <strong>5 a 8 segundos</strong>.</p>
             <div class="aviso-formato-audio">
                 <strong>Formato recomendado: MP3</strong> — WAV, FLAC o AIFF se convierten en el navegador. M4A y OGG también sirven.
             </div>
@@ -609,7 +610,7 @@
 
         <div class="seccion-panel" id="seccion-estudio-viam">
             <h2>✨ Estudio VIAM Creativo</h2>
-            <p id="hint-estudio" style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">El <strong>Director Semántico VIAM</strong> lee tu orden como un cuadro completo (sujetos, acciones, objetos, secuencia e inferencias lógicas — p. ej. un camaleón cambia de color en cada superficie). Imagen, clip, discurso, voz y MIDI parten de ese brief. <strong>Letra</strong>, <strong>Música</strong>, <strong>Partituras / Orquesta</strong>, <strong>Imagen IA (FLUX.2-klein-4B)</strong>, <strong>Avatares</strong> y <strong>Director</strong> hablan con la IA privada: la partitura usa la duración real del audio y la pieza del director es de 30 a 60 s, con el avance de las etapas que ella reporta. El video armado llega a 4 min (gratis) o 1 h (Premium) con tu audio.</p>
+            <p id="hint-estudio" style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">El <strong>Director Semántico VIAM</strong> lee tu orden como un cuadro completo (sujetos, acciones, objetos, secuencia e inferencias lógicas — p. ej. un camaleón cambia de color en cada superficie). Imagen, clip, discurso, voz y MIDI parten de ese brief. <strong>Letra</strong>, <strong>Música</strong>, <strong>Partituras / Orquesta</strong>, <strong>Imagen IA (FLUX.2-klein-4B)</strong>, <strong>Avatares</strong> y <strong>Director</strong> hablan con la IA privada: la partitura usa la duración real del audio y la pieza del director es de 30 a 60 s, con el avance de las etapas que ella reporta. El video armado llega a 5–8 s (gratis, alta calidad) o 1 h (Premium) con tu audio.</p>
             <span id="status-estudio-cuota" class="badge-estudio"></span>
             <div class="cuotas-estudio" id="cuotas-estudio-detalle"></div>
             <div class="tabs-estudio">
@@ -668,8 +669,8 @@
                     </div>
                     <div class="grupo-control">
                         <label for="estudio-duracion-discurso">Duración del discurso (segundos)</label>
-                        <input type="number" id="estudio-duracion-discurso" class="input-texto-premium" min="8" max="3600" value="30" step="1">
-                        <p id="hint-duracion-discurso" style="font-size:0.78rem;color:#BCB4B4;margin-top:6px;">Gratis: 8 s a 4 min. Premium: 8 s a 1 h. Corto o largo según este tiempo.</p>
+                        <input type="number" id="estudio-duracion-discurso" class="input-texto-premium" min="5" max="3600" value="8" step="1">
+                        <p id="hint-duracion-discurso" style="font-size:0.78rem;color:#BCB4B4;margin-top:6px;">Gratis: 5 a 8 s. Premium: 5 s a 1 h. Corto o largo según este tiempo.</p>
                     </div>
                 </div>
                 <button type="button" class="btn-viam-subir" id="btn-generar-letra">✨ Generar discurso</button>
@@ -683,7 +684,7 @@
                 <span id="status-letra-estudio" class="status-archivo" style="display:block;margin-top:8px;"></span>
             </div>
             <div id="panel-estudio-voz" class="panel-estudio">
-                    <p style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">Convierte tu discurso o un texto propio a locución. <strong>La IA adapta sola el tiempo</strong> al tope de tu plan. Gratuito: <strong>hasta 30 s, 3/día</strong>. Premium: <strong>hasta 4 min por toma, 20/día</strong>. El video de hasta 1 h se arma con varias tomas de voz, tu audio o MIDI — una sola locución IA de 60 min no cabe en una petición.</p>
+                    <p style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">Convierte tu discurso o un texto propio a locución. <strong>La IA adapta sola el tiempo</strong> al tope de tu plan. Gratuito: <strong>hasta 8 s, 3/día</strong>, para un video de 5 a 8 s. Premium: <strong>hasta 4 min por toma, 20/día</strong>. El video de hasta 1 h se arma con varias tomas de voz, tu audio o MIDI — una sola locución IA de 60 min no cabe en una petición.</p>
                 <div class="grupo-control">
                     <label for="estudio-texto-voz">Texto para locución</label>
                     <textarea id="estudio-texto-voz" class="pizarra-letra" style="min-height:90px;" placeholder="Pega el discurso completo. Si es largo, la IA lo condensa para que quepa en la toma."></textarea>
@@ -744,7 +745,7 @@
                 <span id="status-movimiento-estudio" class="status-archivo" style="display:block;margin-top:8px;"></span>
             </div>
             <div id="panel-estudio-clip" class="panel-estudio">
-                <p style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">Clip con <strong>actuación del sujeto</strong>: primero la IA privada (unos <strong>5 s</strong> si el pedido es solo texto, porque antes se crea la imagen). Si no responde, Gemini en segundo plano, luego placa, Vidu y Fal al final. Free <strong>8 s</strong> (1/día); Premium <strong>8–12 s</strong> (5/día).</p>
+                <p style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">Clip con <strong>actuación del sujeto</strong>: primero la IA privada (unos <strong>5 s</strong> si el pedido es solo texto, porque antes se crea la imagen). Si no responde, Gemini en segundo plano, luego placa, Vidu y Fal al final. El clip no se estira para fingir duración. Free <strong>5–8 s</strong> (1/día); Premium <strong>5–12 s</strong> (5/día).</p>
                 <div class="grupo-control">
                     <label for="estudio-prompt-clip">Describe el clip</label>
                     <textarea id="estudio-prompt-clip" class="pizarra-letra" style="min-height:80px;" placeholder="Ej: Toma de una panadería al amanecer, vapor del pan recién horneado, zoom lento hasta el pan en primer plano"></textarea>
@@ -752,6 +753,9 @@
                 <div class="grupo-control">
                     <label for="estudio-duracion-clip">Duración (segundos)</label>
                     <select id="estudio-duracion-clip" class="select-tipografia">
+                        <option value="5">5 s</option>
+                        <option value="6">6 s</option>
+                        <option value="7">7 s</option>
                         <option value="8" selected>8 s</option>
                         <option value="10">10 s (Premium)</option>
                         <option value="12">12 s (Premium)</option>
@@ -769,7 +773,7 @@
                 <span id="status-clip-estudio" class="status-archivo" style="display:block;margin-top:8px;"></span>
             </div>
             <div id="panel-estudio-midi" class="panel-estudio">
-                <p style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">Crea una pista MIDI y un audio para musicalizar el video el tiempo que pidas (mismos límites de plan: 8 s–4 min gratis o 8 s–1 h Premium).</p>
+                <p style="font-size:0.85rem;color:#BCB4B4;margin-bottom:12px;">Crea una pista MIDI y un audio para musicalizar el video el tiempo que pidas (mismos límites de plan: 5–8 s gratis o 5 s–1 h Premium).</p>
                 <div class="fila-dos">
                     <div class="grupo-control">
                         <label for="estudio-estilo-midi">Estilo</label>
@@ -783,7 +787,7 @@
                     </div>
                     <div class="grupo-control">
                         <label for="estudio-duracion-midi">Duración (segundos)</label>
-                        <input type="number" id="estudio-duracion-midi" class="input-texto-premium" min="8" max="240" value="30" step="1">
+                        <input type="number" id="estudio-duracion-midi" class="input-texto-premium" min="5" max="240" value="8" step="1">
                     </div>
                 </div>
                 <button type="button" class="btn-viam-subir" id="btn-generar-midi">🎹 Generar MIDI y audio</button>
@@ -821,6 +825,7 @@
                     <input id="alldiamante-estilo" class="input-texto-premium" placeholder="Estilo o género" value="pop latino">
                     <label class="chk-movimiento"><input type="checkbox" id="alldiamante-instrumental"> Instrumental, sin canto</label>
                     <label>Duración (10–120 s)<input type="number" id="alldiamante-duracion" min="10" max="120" value="30"></label>
+                    <p style="font-size:0.78rem;color:#BCB4B4;margin-top:6px;">Las canciones de AllDiamante duran 10–120 s. Para armarlas en el video gratuito, el audio final debe quedar entre 5 y 8 s; Premium acepta hasta 1 hora.</p>
                 </div>
                 <div id="alldiamante-director" style="display:none;">
                     <p style="font-size:0.82rem;color:#E8DDB5;">Una pieza tarda unos 10–20 minutos. Puedes cerrar la página: el trabajo queda en este navegador y puedes volver a consultarlo.</p>
@@ -851,7 +856,7 @@
 
         <div class="seccion-panel">
             <h2>📸 Pizarra multimedia — Secuencia del video</h2>
-            <p id="hint-pizarra" style="font-size:0.85rem;color:#BCB4B4;margin-bottom:10px;">Arrastra imágenes y videos en el orden que quieras alternarlos. Reordena arrastrando cada tarjeta. Gratuito: 10 imgs + 2 videos · Premium: 30 imgs.</p>
+            <p id="hint-pizarra" style="font-size:0.85rem;color:#BCB4B4;margin-bottom:10px;">Arrastra imágenes y videos en el orden que quieras alternarlos. Reordena arrastrando cada tarjeta. Gratuito: 3 imgs + 1 video para un clip de 5–8 s · Premium: 30 imgs y escenas múltiples.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
                 <label class="btn-viam-subir" for="input-imagenes">+ Imágenes</label>
                 <input type="file" id="input-imagenes" class="input-archivo-oculto" accept="image/*" multiple>
@@ -905,6 +910,7 @@
     <dialog id="upgrade-modal">
         <h3 style="color:#D4AF37;margin-bottom:12px;">Desbloquea Video Diamante Premium</h3>
         <p id="upgrade-mensaje" style="margin-bottom:16px;color:#DDD;font-size:0.95rem;"></p>
+        <p style="margin-bottom:16px;color:#BCB4B4;font-size:0.85rem;">El plan gratuito ya te deja un video de 5 a 8 s en alta calidad. Premium abre duración larga, escenas múltiples y el Estudio completo.</p>
         <button type="button" class="btn-premium-plan" id="btn-plan-mensual-modal" onclick="document.getElementById('upgrade-modal').close();document.getElementById('btn-plan-mensual').click();">$300 / mes</button>
         <button type="button" class="btn-premium-plan" onclick="document.getElementById('upgrade-modal').close();document.getElementById('btn-plan-anual').click();">$3,000 / año</button>
     </dialog>
@@ -948,7 +954,7 @@
                 <li><strong>Audio</strong> — Riel 1: locución o Voz IA. Riel 2: MP3 o MIDI de fondo. Edita el nombre de la pista para que no salga un número en el video.</li>
                 <li><strong>Portada y cierre</strong> — Escribe leyendas y opcionalmente añade imágenes.</li>
                 <li><strong>Subtítulos</strong> — Riel 1: discurso/locución. Riel 2: letra de la canción. Cada uno se edita y se graba por separado.</li>
-                <li><strong>Estudio VIAM</strong> — Imagen HD, discurso, voz IA (hasta 4 min Premium), movimiento Ken Burns, clip corto 8–12 s y MIDI. Letra, música, avatares y director (30–60 s) van en sus pestañas.</li>
+                <li><strong>Estudio VIAM</strong> — Imagen HD, discurso, voz IA (hasta 4 min Premium), movimiento Ken Burns, clip corto 5–12 s y MIDI. Letra, música, avatares y director (30–60 s) van en sus pestañas.</li>
                 <li><strong>Pizarra</strong> — Añade imágenes y videos MP4; activa movimiento en las fotos; arrastra para ordenarlos.</li>
                 <li><strong>Tipografía XXL</strong> — Recomendado para móvil y TV.</li>
                 <li><strong>Marca de agua</strong> — Puedes desactivarla en la sección Premium.</li>

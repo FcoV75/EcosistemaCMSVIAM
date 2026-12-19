@@ -1,14 +1,14 @@
 /* Video Diamante — Motor VIAM v2 */
 
 const LIMITES = {
-    gratuito: { maxSeg: 240, maxImg: 10, maxVid: 2, maxDia: 3, minSeg: 8, etiqueta: "Gratuito" },
-    premium: { maxSeg: 3600, maxImg: 30, maxVid: 99, maxDia: 10, minSeg: 8, etiqueta: "Premium" },
+    gratuito: { maxSeg: 8, maxImg: 3, maxVid: 1, maxDia: 3, minSeg: 5, etiqueta: "Gratuito" },
+    premium: { maxSeg: 3600, maxImg: 30, maxVid: 99, maxDia: 10, minSeg: 5, etiqueta: "Premium" },
     propietario: {
         maxSeg: 86400,
         maxImg: 9999,
         maxVid: 9999,
         maxDia: Number.POSITIVE_INFINITY,
-        minSeg: 8,
+        minSeg: 5,
         etiqueta: "Propietario"
     }
 };
@@ -57,15 +57,15 @@ let accessToken = localStorage.getItem("video_diamante_access_token") || "";
 
 const LIMITES_ESTUDIO = { gratuito: 5, premium: 20, propietario: Number.POSITIVE_INFINITY };
 const LIMITES_VOZ = {
-    gratuito: { maxSeg: 30, maxDia: 3 },
+    gratuito: { maxSeg: 8, maxDia: 3 },
     premium: { maxSeg: 240, maxDia: 20 },
     propietario: { maxSeg: Number.POSITIVE_INFINITY, maxDia: Number.POSITIVE_INFINITY }
 };
 const LIMITES_MOVIMIENTO = { gratuito: 5, premium: 30, propietario: Number.POSITIVE_INFINITY };
 const LIMITES_CLIP = {
-    gratuito: { minSeg: 8, maxSeg: 8, maxDia: 1 },
-    premium: { minSeg: 8, maxSeg: 12, maxDia: 5 },
-    propietario: { minSeg: 8, maxSeg: 60, maxDia: Number.POSITIVE_INFINITY }
+    gratuito: { minSeg: 5, maxSeg: 8, maxDia: 1 },
+    premium: { minSeg: 5, maxSeg: 12, maxDia: 5 },
+    propietario: { minSeg: 5, maxSeg: 60, maxDia: Number.POSITIVE_INFINITY }
 };
 const ESTILOS_MOVIMIENTO_UI = [
     ["zoom_in", "Zoom adentro"],
@@ -377,7 +377,7 @@ function puedeUsarClip() {
     if ((estudioUsoHoy().clip || 0) >= lim.maxDia) {
         const msg = `Límite de clip IA: ${lim.maxDia}/día.`;
         if (isPremium) alert(msg);
-        else mostrarUpgrade(`${msg} En Premium son 5 clips de 8–12 s.`);
+        else mostrarUpgrade(`${msg} En Premium son 5 clips de 5–12 s.`);
         return false;
     }
     return true;
@@ -1150,7 +1150,7 @@ async function generarVozIA() {
     // Free/premium: respetar tope de duración ANTES de chunkear (solo_tts no condensa en servidor).
     let textoParaChunks = texto;
     if (!owner && Number.isFinite(maxSeg) && maxSeg > 0) {
-        const maxPalabras = Math.max(18, Math.round(maxSeg * 2.4));
+        const maxPalabras = Math.max(maxSeg <= 8 ? 8 : 18, Math.round(maxSeg * 2.4));
         const words = texto.split(/\s+/).filter(Boolean);
         if (words.length > maxPalabras) {
             textoParaChunks = `${words.slice(0, maxPalabras).join(" ")}.`;
@@ -1989,7 +1989,7 @@ function actualizarCamposDuracionEstudio() {
         } else if (isPremium) {
             hintVoz.textContent = "Automático (Premium): la IA usa el tiempo que necesita, hasta 4 min por toma.";
         } else {
-            hintVoz.textContent = "Automático: la IA usa el tiempo que necesita, hasta 30 s. Premium sube a 4 min.";
+            hintVoz.textContent = "Automático: la IA usa el tiempo que necesita, hasta 8 s, para un video gratuito de 5 a 8 s. Premium sube a 4 min.";
         }
     }
     const clipSel = $("#estudio-duracion-clip");
@@ -2000,12 +2000,16 @@ function actualizarCamposDuracionEstudio() {
             opt.disabled = n > c.maxSeg || n < c.minSeg;
         });
         if (Number(clipSel.value) > c.maxSeg) clipSel.value = String(c.maxSeg);
+        if (Number(clipSel.value) < c.minSeg) clipSel.value = String(c.minSeg);
+        if (![...clipSel.options].some((opt) => Number(opt.value) === Number(clipSel.value) && !opt.disabled)) {
+            clipSel.value = String(c.maxSeg);
+        }
     }
     const hint = $("#hint-duracion-discurso");
     if (hint) {
         hint.textContent = isPremium
-            ? "Premium: 8 segundos a 1 hora. El discurso sale corto o largo según este tiempo."
-            : "Gratis: 8 segundos a 4 minutos. El discurso sale corto o largo según este tiempo.";
+            ? "Premium: 5 segundos a 1 hora. El discurso sale corto o largo según este tiempo."
+            : "Gratis: 5 a 8 segundos de alta calidad. El discurso se ajusta a ese tiempo.";
     }
 }
 
@@ -2435,7 +2439,7 @@ function aplicarModoPremiumUI() {
         if (hintEstudio) {
             hintEstudio.textContent = esPropietario()
                 ? "Estudio VIAM propietario: imagen, voz, clip y movimiento sin cuota diaria."
-                : "Estudio VIAM Premium: voz IA hasta 4 min (20/día) en el riel de locución, MIDI/MP3 en el riel de fondo, movimiento Ken Burns en 30 imágenes, clips 8–12 s (5/día).";
+                : "Estudio VIAM Premium: voz IA hasta 4 min (20/día) en el riel de locución, MIDI/MP3 en el riel de fondo, movimiento Ken Burns en 30 imágenes, clips 5–12 s (5/día).";
             hintEstudio.style.color = "#E8DDB5";
         }
         if (hintPizarra) {
@@ -2448,11 +2452,11 @@ function aplicarModoPremiumUI() {
         }
     } else {
         if (hintEstudio) {
-            hintEstudio.textContent = "Imagen HD, discurso, MIDI en riel de fondo, voz IA (30 s, 3/día) en riel de locución, movimiento (5/día) y clip 8 s (1/día).";
+            hintEstudio.textContent = "Plan gratuito: video de 5 a 8 s en alta calidad. Imagen HD, discurso, MIDI, voz IA (8 s, 3/día), movimiento (5/día) y clip 5–8 s (1/día). Premium abre videos largos y más escenas.";
             hintEstudio.style.color = "#BCB4B4";
         }
         if (hintPizarra) {
-            hintPizarra.textContent = "Arrastra imágenes y videos. Activa movimiento Ken Burns en las fotos (5/día gratis). Gratuito: 10 imgs + 2 videos · Premium: 30 imgs.";
+            hintPizarra.textContent = "Arrastra imágenes y videos. Activa movimiento Ken Burns en las fotos (5/día gratis). Gratuito: 3 imgs + 1 video para un clip de 5–8 s · Premium: 30 imgs y escenas múltiples.";
             hintPizarra.style.color = "#BCB4B4";
         }
         if (hintSub) {
@@ -2550,13 +2554,13 @@ function actualizarIndicadorPlan() {
             const dias = premiumMeta.daysLeft > 0
                 ? ` · ${premiumMeta.daysLeft} días`
                 : "";
-            el.textContent = `💎 Premium activo — ${restantes} renders hoy (máx. ${lim.maxDia}) · audio 8 s – 1 h · ${lim.maxImg} imgs${dias}`;
+            el.textContent = `💎 Premium activo — ${restantes} renders hoy (máx. ${lim.maxDia}) · audio 5 s – 1 h · ${lim.maxImg} imgs${dias}`;
         }
         el.style.color = "#FFFD00";
         el.title = "Clic para gestionar tu membresía Premium";
         el.style.cursor = "pointer";
     } else {
-        el.textContent = `🆓 Plan Gratuito — ${restantes}/${lim.maxDia} renders hoy · 8 s – 4 min · ${lim.maxImg} imgs`;
+        el.textContent = `🆓 Plan Gratuito — ${restantes}/${lim.maxDia} renders hoy · video 5–8 s de alta calidad · ${lim.maxImg} imgs`;
         el.style.color = "#D4AF37";
         el.title = "";
         el.style.cursor = "default";
@@ -3284,8 +3288,8 @@ function validarProyecto() {
         alert("Pon una locución en el riel 1, un MP3/MIDI en el riel 2, o ambos.");
         return false;
     }
-    if (audioDuracionEst > 0 && audioDuracionEst < 3) {
-        alert("El audio es demasiado corto. Usa al menos unos segundos de locución o un MP3 de fondo.");
+    if (audioDuracionEst > 0 && audioDuracionEst < lim.minSeg) {
+        alert(`El audio es demasiado corto. Usa al menos ${lim.minSeg} segundos de locución o un MP3 de fondo.`);
         return false;
     }
 
@@ -3308,7 +3312,7 @@ function validarProyecto() {
             return false;
         }
         if (audioDuracionEst > lim.maxSeg) {
-            const msg = `Tu audio dura ${formatoDuracion(audioDuracionEst)} min. El plan gratuito permite de ${lim.minSeg} s a ${formatoDuracion(lim.maxSeg)} min. Usa un audio más corto o suscríbete a Premium para videos de hasta 1 hora.`;
+            const msg = `Tu audio dura ${Math.ceil(audioDuracionEst)} s. El plan gratuito arma un video de ${lim.minSeg} a ${lim.maxSeg} s de alta calidad. Usa un audio más corto o pasa a Premium para videos de hasta 1 hora y escenas múltiples.`;
             alert(msg);
             mostrarUpgrade(msg);
             return false;
@@ -3443,7 +3447,13 @@ window.generarVideo = async function () {
             if (statusText) statusText.textContent = "¡Procesamiento iniciado en la nube!";
             window.verificarEstatusRenderizado();
         } else {
-            throw new Error(resultado.detalle || resultado.error || "Respuesta inválida");
+            const msg = resultado.detalle || resultado.error || "Respuesta inválida";
+            if (loadingBox) loadingBox.style.display = "none";
+            if (!isPremium && (resultado.upgrade || respuesta.status === 403)) {
+                mostrarUpgrade(msg);
+                return;
+            }
+            throw new Error(msg);
         }
     } catch (e) {
         const msg = mensajeErrorMotorRailway(0, e.message);
@@ -3578,7 +3588,7 @@ function actualizarAvisoAudio(extra = "", riel = "fondo") {
     let texto = `${file.name} (${seg}s · ${formatoDuracion(dur)} min · ${mb} MB)`;
     if (extra) texto += ` · ${extra}`;
     if (!isPremium && audioDuracionEst > lim.maxSeg) {
-        texto += ` — supera el límite gratuito (${formatoDuracion(lim.maxSeg)} min)`;
+        texto += ` — supera el límite gratuito (${lim.maxSeg} s)`;
         st.style.color = "#FF6B6B";
     } else if (isPremium && audioDuracionEst > lim.maxSeg) {
         texto += ` — supera el máximo Premium (1 h)`;

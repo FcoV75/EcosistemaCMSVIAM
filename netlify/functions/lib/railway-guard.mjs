@@ -1,6 +1,6 @@
 import { verifyAccessToken, getSessionSecret } from './ecosistema-auth.mjs';
 import { consumeRateLimit } from './rate-limit.mjs';
-import { esPropietarioPayload } from './estudio-limites.mjs';
+import { esPropietarioPayload, planDesdePayload } from './estudio-limites.mjs';
 
 const RAILWAY_API =
   process.env.RAILWAY_API_URL ||
@@ -154,9 +154,13 @@ export async function guardRailwayRequest(req, { product, action, requireAuth = 
   return { ok: true, payload: auth.payload };
 }
 
-export async function proxyToRailway(path, { method = 'GET', body, contentType }) {
+export function encabezadosPlan(payload) {
+  return { 'X-Ecosistema-Plan': planDesdePayload(payload) };
+}
+
+export async function proxyToRailway(path, { method = 'GET', body, contentType, extraHeaders = {} }) {
   const secret = (process.env.RAILWAY_INTERNAL_SECRET || '').trim();
-  const headers = { Accept: 'application/json, application/octet-stream, */*' };
+  const headers = { Accept: 'application/json, application/octet-stream, */*', ...extraHeaders };
   if (contentType) headers['Content-Type'] = contentType;
   if (secret) headers['X-Ecosistema-Internal'] = secret;
 

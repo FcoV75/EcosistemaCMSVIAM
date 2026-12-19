@@ -1,15 +1,19 @@
 import { guardRailwayRequest, jsonResponse } from './lib/railway-guard.mjs';
 import { briefAGuiaOral, dirigirEscena } from './lib/estudio-director-semantico.mjs';
+import { clamp, limitesDiscursoPara } from './lib/estudio-limites.mjs';
 
-function clamp(n, min, max) {
-  const x = Number(n);
-  if (!Number.isFinite(x)) return min;
-  return Math.max(min, Math.min(max, Math.round(x)));
-}
-
-function planDiscurso(duracionSeg) {
-  const seg = clamp(duracionSeg, 8, 3600);
+function planDiscurso(duracionSeg, limites) {
+  const seg = clamp(duracionSeg, limites.minSeg, limites.maxSeg);
   const palabras = Math.round((seg / 60) * 135);
+  if (seg <= 12) {
+    const cortas = Math.max(10, Math.min(28, Math.round(seg * 2.25)));
+    return {
+      seg,
+      palabras: cortas,
+      maxTokens: 280,
+      guia: `Discurso ULTRA CORTO (~${seg} s, unas ${cortas} palabras). Una sola idea clara y un cierre. Cabe hablado en ${seg} segundos, sin relleno.`,
+    };
+  }
   if (seg <= 45) {
     return {
       seg,
@@ -50,10 +54,18 @@ export default async (req) => {
     const body = await req.json();
     const tema = String(body.tema || body.prompt || '').trim();
     const tono = String(body.tono || body.mood || body.genero || 'cercano').trim();
-    const duracionSeg = clamp(body.duracionSeg ?? body.duracion ?? 30, 8, 3600);
+    const limites = limitesDiscursoPara(guard.payload);
+    const pedido = Number(body.duracionSeg ?? body.duracion ?? Math.min(30, limites.maxSeg));
+    if (Number.isFinite(pedido) && pedido > limites.maxSeg + 0.01) {
+      return jsonResponse({
+        error: `El plan gratuito pide un discurso de ${limites.minSeg} a ${limites.maxSeg} s. Premium desbloquea discursos más largos.`,
+        upgrade: true,
+      }, 403);
+    }
+    const duracionSeg = clamp(pedido, limites.minSeg, limites.maxSeg);
     if (!tema) return Response.json({ error: 'Indica el producto o el tema del discurso.' }, { status: 400 });
 
-    const plan = planDiscurso(duracionSeg);
+    const plan = planDiscurso(duracionSeg, limites);
     const director = await dirigirEscena(tema, { modalidad: 'discurso' });
     const guiaDirector = briefAGuiaOral(director);
 
