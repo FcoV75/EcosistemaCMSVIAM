@@ -21,6 +21,8 @@ const {
   htmlBarra,
   htmlPanel,
   sondearTrabajo,
+  textoNotaEstudio,
+  mensajeErrorEstudio,
 } = await import('../estudio_viam_registro.mjs');
 
 const {
@@ -248,27 +250,47 @@ try {
   assert.equal(RUTAS_IA.mezcla.clase, 'musica');
   assert.equal(CAPACIDADES_IA.director.funcion, 'estudio-ia-director');
 
-  assert.match(mensajeIaClaro(0, {}, 'musica'), /no tiene clave/);
+  assert.match(mensajeIaClaro(0, {}, 'musica'), /no puede usar la IA|inténtalo más tarde/i);
   process.env.IA_PRIVADA_CLAVE = CLAVE;
   assert.match(mensajeIaClaro(503, {}, 'musica'), /despertando/);
-  assert.match(mensajeIaClaro(404, {}, 'director'), /no está desplegada/);
+  assert.match(mensajeIaClaro(404, {}, 'director'), /no está disponible/);
   assert.equal(mensajeIaClaro(503, { motivo: CLAVE }, 'voz').includes(CLAVE), false);
+  const ruidoPytorch = 'UserWarning: TypedStorage is deprecated. UntypedStorage will be the only storage class. 0%|          | 0/12 [00:00<?, ?it/s]';
+  const ruidoFormato = 'unknown format: 65534';
+  assert.match(mensajeIaClaro(200, { motivo: ruidoPytorch }, 'voz', 'avatar'), /foto frontal clara/);
+  assert.equal(mensajeIaClaro(200, { motivo: ruidoPytorch }, 'voz', 'avatar').includes('UntypedStorage'), false);
+  assert.match(mensajeIaClaro(200, { motivo: ruidoFormato }, 'musica', 'partituras'), /WAV estándar o un MP3/);
+  assert.equal(mensajeIaClaro(200, { motivo: ruidoFormato }, 'musica', 'partituras').includes('65534'), false);
+  assert.match(mensajeErrorEstudio(ruidoPytorch, CAPACIDADES_IA.avatar), /foto frontal clara/);
+  assert.match(mensajeErrorEstudio(ruidoFormato, CAPACIDADES_IA.partituras), /WAV estándar o un MP3/);
+  assert.equal(mensajeErrorEstudio('modelo apagado', CAPACIDADES_IA.avatar), 'modelo apagado');
 
   const sinClave = diagnosticoIa({ IA_PRIVADA_CLAVE: '' });
   assert.equal(sinClave.clave, false);
-  assert.match(sinClave.mensaje, /IA_PRIVADA_CLAVE/);
+  assert.match(sinClave.mensaje, /no puede usar la IA|inténtalo más tarde/i);
+  assert.equal(sinClave.mensaje.includes('IA_PRIVADA_'), false);
+  assert.equal(/Netlify/i.test(sinClave.mensaje), false);
   process.env.IA_PRIVADA_MUSICA_URL = `https://musica.example/privada?token=${CLAVE}`;
   const diag = diagnosticoIa();
   const diagJson = JSON.stringify(diag);
   assert.equal(diagJson.includes(CLAVE), false);
   assert.equal(diagJson.includes('musica.example'), false);
   assert.equal(diag.clases.musica.origen, 'invalida');
-  assert.match(diag.clases.musica.mensaje, /IA_PRIVADA_MUSICA_URL/);
+  assert.match(diag.clases.musica.mensaje, /no está disponible/);
+  assert.equal(diag.clases.musica.mensaje.includes('IA_PRIVADA_'), false);
+  assert.equal(/Netlify/i.test(diag.clases.musica.mensaje), false);
   delete process.env.IA_PRIVADA_MUSICA_URL;
   const porDefecto = diagnosticoIa({ IA_PRIVADA_CLAVE: CLAVE });
   assert.equal(porDefecto.clases.voz.origen, 'defecto');
-  assert.match(porDefecto.clases.voz.mensaje, /IA_PRIVADA_VOZ_URL/);
-  assert.match(porDefecto.clases.voz.mensaje, /despertando/);
+  assert.equal(porDefecto.clases.voz.lista, true);
+  assert.equal(porDefecto.clases.voz.mensaje, '');
+  assert.equal(porDefecto.clases.musica.mensaje, '');
+  assert.equal(porDefecto.clases.director.mensaje, '');
+  assert.equal(textoNotaEstudio(porDefecto, 'voz'), '');
+  assert.equal(textoNotaEstudio({
+    clave: true,
+    clases: { voz: { lista: true, origen: 'defecto', mensaje: 'Aún no está IA_PRIVADA_VOZ_URL en Netlify. Se usa el servicio publicado de voz.' } },
+  }, 'voz'), '');
   const conEstudio = diagnosticoIa({
     IA_PRIVADA_CLAVE: CLAVE,
     IA_PRIVADA_URL: 'https://estudio.example/base',
@@ -276,8 +298,9 @@ try {
   assert.equal(conEstudio.clases.director.origen, 'defecto');
   assert.equal(conEstudio.clases.musica.origen, 'defecto');
   assert.equal(conEstudio.clases.voz.origen, 'defecto');
-  assert.match(conEstudio.clases.director.mensaje, /IA_PRIVADA_DIRECTOR_URL/);
-  assert.equal(conEstudio.clases.director.mensaje.includes('IA_PRIVADA_URL'), false);
+  assert.equal(conEstudio.clases.director.mensaje, '');
+  assert.equal(JSON.stringify(conEstudio).includes('IA_PRIVADA_'), false);
+  assert.equal(/Netlify/i.test(JSON.stringify(conEstudio)), false);
   assert.equal(JSON.stringify(conEstudio).includes('estudio.example'), false);
 
   let visto = null;
