@@ -1210,6 +1210,101 @@ function errorVozDesdeRespuesta(d) {
     return det ? `${raw} (${det})` : raw;
 }
 
+function pedidoVozCatalogo() {
+    const api = window.EstudioViam;
+    const voz = api?.resolverVozIa
+        ? api.resolverVozIa($("#estudio-voz-estilo")?.value)
+        : ($("#estudio-voz-estilo")?.value || "mujer-calida");
+    const emocion = api?.resolverEmocionIa
+        ? api.resolverEmocionIa($("#estudio-voz-emocion")?.value)
+        : ($("#estudio-voz-emocion")?.value || "neutral");
+    const velocidad = api?.clampVelocidadIa
+        ? api.clampVelocidadIa($("#estudio-voz-velocidad")?.value)
+        : Number($("#estudio-voz-velocidad")?.value);
+    return {
+        voz,
+        emocion,
+        velocidad: Number.isFinite(velocidad) ? velocidad : 1,
+    };
+}
+
+function estiloRespaldoVozCliente(voz) {
+    if (window.EstudioViam?.estiloRespaldoVoz) return window.EstudioViam.estiloRespaldoVoz(voz);
+    const id = String(voz || "");
+    if (id === "hombre-grave" || id === "hombre-narrador" || id === "firme" || id === "masculina") return id === "masculina" ? "masculina" : "firme";
+    if (id.startsWith("hombre")) return "masculina";
+    if (id === "mujer-calida" || id === "mujer-serena" || id === "calida") return "calida";
+    return "femenina";
+}
+
+function actualizarLecturaVelocidadVoz() {
+    const rango = $("#estudio-voz-velocidad");
+    const lectura = $("#lectura-voz-velocidad");
+    if (!rango || !lectura) return;
+    const n = Number(rango.value);
+    const valor = Number.isFinite(n) ? n : 1;
+    lectura.textContent = `${valor.toFixed(2)}× · ${valor < 0.98 ? "más pausada" : valor > 1.02 ? "más ágil" : "ritmo natural"}`;
+}
+
+async function pedirFuncionIa(funcion, body) {
+    await ensureAccessToken();
+    const headers = typeof authHeaders === "function"
+        ? authHeaders({ "Content-Type": "application/json" })
+        : { "Content-Type": "application/json" };
+    const respuesta = await fetch(`/.netlify/functions/${funcion}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+    });
+    const data = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok || data.error) {
+        throw new Error(data.error || "La IA privada no pudo empezar la locución.");
+    }
+    return data;
+}
+
+async function blobDesdeEntregaVoz(data) {
+    const mime = data?.mime || "audio/wav";
+    if (data?.audio_base64) return blobDesdeBase64(data.audio_base64, mime);
+    if (data?.audio_url) {
+        const respuesta = await fetch(data.audio_url);
+        if (!respuesta.ok) throw new Error("No pude recoger el audio de la locución.");
+        return new Blob([await respuesta.arrayBuffer()], { type: mime });
+    }
+    throw new Error("La IA privada no devolvió el audio de la locución.");
+}
+
+async function generarVozIaPrivada(texto, pedido, status) {
+    const api = window.EstudioViam;
+    if (!api?.sondearTrabajo) throw new Error("No se cargó el registro del Estudio. Recarga la página.");
+    if (status) status.textContent = "Enviando la locución a la IA privada…";
+    const meta = await pedirFuncionIa("estudio-ia-voz", {
+        ruta: "voz",
+        texto,
+        voz: pedido.voz,
+        emocion: pedido.emocion,
+        velocidad: pedido.velocidad,
+        formato: "wav",
+    });
+    const data = await api.sondearTrabajo(meta, {
+        pedir: (body) => pedirFuncionIa("estudio-ia-estado", body),
+        alProgreso(estado, seg) {
+            if (!status) return;
+            status.textContent = estado?.despertando
+                ? `La IA privada se está despertando… (${seg} s)`
+                : `Creando la voz… (${seg} s)`;
+        },
+    });
+    const blob = await blobDesdeEntregaVoz(data);
+    return {
+        blob,
+        mime: blob.type || data.mime || "audio/wav",
+        fuente: data.voz_etiqueta || data.modelo || "IA privada",
+        tesitura: data.tesitura || "",
+        emocion: data.emocion || pedido.emocion,
+    };
+}
+
 async function generarVozIA() {
     if (!puedeUsarVoz()) return;
     const texto = $("#estudio-texto-voz")?.value?.trim() || letraEstudioGenerada;
@@ -1225,7 +1320,8 @@ async function generarVozIA() {
     const btnDl = $("#btn-descargar-voz-estudio");
     const lim = limitesVoz();
     const maxSeg = lim.maxSeg;
-    const voz = $("#estudio-voz-estilo")?.value || "femenina";
+    const pedido = pedidoVozCatalogo();
+    const voz = estiloRespaldoVozCliente(pedido.voz);
     const owner = esPropietario();
     // Free/premium: respetar tope de duración ANTES de chunkear (solo_tts no condensa en servidor).
     let textoParaChunks = texto;
@@ -1256,7 +1352,18 @@ async function generarVozIA() {
         let fuente = "IA";
         let metaExtra = { sin_limite_duracion: false, adaptado: false, recortado: false };
 
-        if (chunks.length <= 1) {
+        try {
+            const privada = await generarVozIaPrivada(textoParaChunks, pedido, status);
+            blobFinal = privada.blob;
+            mimeFinal = privada.mime;
+            fuente = privada.fuente;
+            if (privada.tesitura) fuente += ` · ${privada.tesitura}`;
+        } catch (iaErr) {
+            console.warn("Voz IA privada:", iaErr?.message || iaErr);
+            if (status) status.textContent = "La IA privada no completó la locución. Sigo con el respaldo…";
+        }
+
+        if (!blobFinal && chunks.length <= 1) {
             // Texto corto: un solo request (con director/condensar como antes).
             const timeoutMs = owner
                 ? Math.min(90000, Math.max(55000, Math.round(palabras * 200) + 40000))
@@ -1276,7 +1383,7 @@ async function generarVozIA() {
                 adaptado: !!d.adaptado,
                 recortado: !!d.recortado,
             };
-        } else {
+        } else if (!blobFinal) {
             // Speeches largos: un invoke Netlify por chunk (evita timeout 120 s / Safari).
             const partes = [];
             const fuentes = [];
@@ -3871,6 +3978,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("#btn-usar-letra-subtitulos")?.addEventListener("click", usarLetraEnSubtitulos);
     $("#btn-pasar-discurso-a-voz")?.addEventListener("click", pasarDiscursoAVoz);
     $("#btn-generar-voz")?.addEventListener("click", generarVozIA);
+    $("#estudio-voz-velocidad")?.addEventListener("input", actualizarLecturaVelocidadVoz);
+    actualizarLecturaVelocidadVoz();
     $("#btn-descargar-voz-estudio")?.addEventListener("click", descargarVozEstudio);
     $("#btn-usar-voz-audio")?.addEventListener("click", usarVozComoAudio);
     $("#btn-generar-clip")?.addEventListener("click", generarClipIA);

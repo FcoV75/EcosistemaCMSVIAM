@@ -695,13 +695,40 @@
                 </div>
                 <div class="fila-dos">
                     <div class="grupo-control">
-                        <label for="estudio-voz-estilo">Voz</label>
+                        <label for="estudio-voz-estilo">Voz y tesitura</label>
                         <select id="estudio-voz-estilo" class="select-tipografia">
-                            <option value="femenina">Femenina</option>
-                            <option value="masculina">Masculina</option>
-                            <option value="calida">Cálida</option>
-                            <option value="firme">Firme</option>
+                            <optgroup label="Hombre">
+                                <option value="hombre-grave">Hombre grave profesional (barítono grave)</option>
+                                <option value="hombre-calido">Hombre cálido (barítono medio cálido)</option>
+                                <option value="hombre-joven">Hombre joven dinámico (tenor claro)</option>
+                                <option value="hombre-narrador">Hombre narrador sereno (barítono narrativo)</option>
+                            </optgroup>
+                            <optgroup label="Mujer">
+                                <option value="mujer-calida" selected>Mujer cálida cercana (mezzosoprano cálida)</option>
+                                <option value="mujer-clara">Mujer profesional clara (soprano clara)</option>
+                                <option value="mujer-serena">Mujer serena narrativa (contralto serena)</option>
+                                <option value="mujer-joven">Mujer joven luminosa (soprano ligera)</option>
+                            </optgroup>
                         </select>
+                    </div>
+                    <div class="grupo-control">
+                        <label for="estudio-voz-emocion">Emoción / tono vocal</label>
+                        <select id="estudio-voz-emocion" class="select-tipografia">
+                            <option value="neutral" selected>Neutral / clara</option>
+                            <option value="inspirador">Inspirador</option>
+                            <option value="calido">Cálido / empático</option>
+                            <option value="sereno">Sereno / relajado</option>
+                            <option value="entusiasta">Entusiasta / alegre</option>
+                            <option value="serio">Serio / profesional</option>
+                            <option value="emotivo">Emotivo</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="fila-dos">
+                    <div class="grupo-control">
+                        <label for="estudio-voz-velocidad">Velocidad</label>
+                        <input type="range" id="estudio-voz-velocidad" class="estudio-ia-rango" min="0.75" max="1.35" step="0.05" value="1">
+                        <p id="lectura-voz-velocidad" style="font-size:0.9rem;color:#E8DDB5;margin-top:6px;">1.00× · ritmo natural</p>
                     </div>
                     <div class="grupo-control">
                         <label>Tiempo de la toma</label>
@@ -818,6 +845,37 @@
                 </div>
                 <div id="alldiamante-voz">
                     <textarea id="alldiamante-texto" class="pizarra-letra" style="min-height:80px;" placeholder="Texto de la locución o de lo que debe decir el avatar"></textarea>
+                    <div class="fila-dos">
+                        <div class="grupo-control">
+                            <label for="alldiamante-voz-estilo">Voz y tesitura</label>
+                            <select id="alldiamante-voz-estilo" class="select-tipografia">
+                                <optgroup label="Hombre">
+                                    <option value="hombre-grave">Hombre grave profesional (barítono grave)</option>
+                                    <option value="hombre-calido">Hombre cálido (barítono medio cálido)</option>
+                                    <option value="hombre-joven">Hombre joven dinámico (tenor claro)</option>
+                                    <option value="hombre-narrador">Hombre narrador sereno (barítono narrativo)</option>
+                                </optgroup>
+                                <optgroup label="Mujer">
+                                    <option value="mujer-calida" selected>Mujer cálida cercana (mezzosoprano cálida)</option>
+                                    <option value="mujer-clara">Mujer profesional clara (soprano clara)</option>
+                                    <option value="mujer-serena">Mujer serena narrativa (contralto serena)</option>
+                                    <option value="mujer-joven">Mujer joven luminosa (soprano ligera)</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        <div class="grupo-control">
+                            <label for="alldiamante-voz-emocion">Emoción / tono vocal</label>
+                            <select id="alldiamante-voz-emocion" class="select-tipografia">
+                                <option value="neutral" selected>Neutral / clara</option>
+                                <option value="inspirador">Inspirador</option>
+                                <option value="calido">Cálido / empático</option>
+                                <option value="sereno">Sereno / relajado</option>
+                                <option value="entusiasta">Entusiasta / alegre</option>
+                                <option value="serio">Serio / profesional</option>
+                                <option value="emotivo">Emotivo</option>
+                            </select>
+                        </div>
+                    </div>
                     <label class="chk-movimiento"><input type="checkbox" id="alldiamante-clonar"> Clonar una voz de referencia (solo la tuya, o con permiso de quien habla)</label>
                     <input type="file" id="alldiamante-ref" accept="audio/*">
                 </div>

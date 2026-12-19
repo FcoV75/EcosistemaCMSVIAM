@@ -176,6 +176,8 @@ try {
   assert.equal(avatar.ruta, 'avatar');
   assert.equal(avatar.video_base64, 'QQ');
   assert.equal(avatar.imagen_base64, undefined);
+  assert.equal(avatar.voz, 'mujer-calida');
+  assert.equal(avatar.emocion, 'neutral');
   assert.match(cuerpoCliente('avatar', { medio_base64: 'QQ' }).error, /texto o sube el audio/);
   assert.equal(JSON.stringify(instrumental).includes('Authorization'), false);
   assert.match(cuerpoCliente('chat', {}).error, /no está conectada|no está en el Estudio/);

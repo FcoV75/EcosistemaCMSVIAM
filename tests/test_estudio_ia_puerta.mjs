@@ -55,6 +55,43 @@ try {
   }), '');
   assert.equal(origenClaseIa('musica', { IA_PRIVADA_MUSICA_URL: 'https://musica.example/propia' }), 'IA_PRIVADA_MUSICA_URL');
 
+  const vozDefecto = cuerpoPuerta('voz', { texto: 'Hola, soy AllDiamante.' });
+  assert.equal(vozDefecto.voz, 'mujer-calida');
+  assert.equal(vozDefecto.emocion, 'neutral');
+  assert.equal(vozDefecto.velocidad, undefined);
+  assert.equal(vozDefecto.idioma, 'es');
+  const vozElegida = cuerpoPuerta('voz', {
+    texto: 'Hoy hablamos con calma.',
+    voz: 'hombre-grave',
+    emocion: 'inspirador',
+    velocidad: 0.9,
+    formato: 'mp3',
+  });
+  assert.equal(vozElegida.voz, 'hombre-grave');
+  assert.equal(vozElegida.emocion, 'inspirador');
+  assert.equal(vozElegida.velocidad, 0.9);
+  assert.equal(vozElegida.formato, 'mp3');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'es-mx' }).voz, 'mujer-calida');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'hombre' }).voz, 'hombre-grave');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'femenina' }).voz, 'mujer-calida');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', voz: 'voz-inventada' }).voz, 'mujer-calida');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', emocion: 'cálido' }).emocion, 'calido');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', emocion: 'alegre' }).emocion, 'entusiasta');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', emocion: 'desconocida' }).emocion, 'neutral');
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', velocidad: 0.2 }).velocidad, 0.75);
+  assert.equal(cuerpoPuerta('voz', { texto: 'Hola', velocidad: 9 }).velocidad, 1.35);
+  const avatarVoz = cuerpoPuerta('avatar', {
+    texto: 'Hola',
+    imagen_base64: 'C'.repeat(80),
+    voz: 'mujer-serena',
+    emocion: 'sereno',
+    velocidad: 1.1,
+  });
+  assert.equal(avatarVoz.voz, 'mujer-serena');
+  assert.equal(avatarVoz.emocion, 'sereno');
+  assert.equal(avatarVoz.velocidad, 1.1);
+  assert.equal(cuerpoPuerta('avatar', { texto: 'Hola', imagen_base64: 'C'.repeat(80) }).voz, 'mujer-calida');
+
   const letra = cuerpoPuerta('letra', { tema: 'un anillo', estilo: 'balada', duracion_s: 30 });
   assert.equal(letra.tema, 'un anillo');
   assert.equal(letra.idioma, 'es');
@@ -89,7 +126,13 @@ try {
     visto = { url: String(url), auth: opts.headers.Authorization, body: JSON.parse(opts.body) };
     return json({ ok: true, trabajo_id: 'abc123', estado: 'en_proceso' });
   };
-  const arranque = await iniciarTrabajoIa('voz', { texto: 'Hola, soy AllDiamante.', formato: 'mp3' });
+  const arranque = await iniciarTrabajoIa('voz', {
+    texto: 'Hola, soy AllDiamante.',
+    formato: 'mp3',
+    voz: 'hombre-joven',
+    emocion: 'entusiasta',
+    velocidad: 1.2,
+  });
   assert.equal(arranque.pendiente, true);
   assert.equal(arranque.clase, 'voz');
   assert.equal(visto.url, `${URLS_MODAL_DEFECTO.voz}/v1/voz`);
@@ -97,6 +140,10 @@ try {
   assert.equal(visto.auth, 'Bearer CLAVE!SECRETA!NO!LOG');
   assert.equal(visto.body.texto, 'Hola, soy AllDiamante.');
   assert.equal(visto.body.formato, 'mp3');
+  assert.equal(visto.body.voz, 'hombre-joven');
+  assert.equal(visto.body.emocion, 'entusiasta');
+  assert.equal(visto.body.velocidad, 1.2);
+  assert.equal(visto.body.voz === 'es-mx', false);
   assert.equal(JSON.stringify(arranque).includes('CLAVE!SECRETA'), false);
 
   globalThis.fetch = async (url) => {
