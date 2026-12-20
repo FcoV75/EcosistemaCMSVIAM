@@ -25,6 +25,80 @@ export const DURACION_MUSICA_MIN_S = 30;
 export const DURACION_MUSICA_CANTADA_MAX_S = 360;
 export const DURACION_MUSICA_INSTRUMENTAL_MAX_S = 480;
 export const TOPE_SONDEO_MUSICA_MS = 20 * 60 * 1000;
+export const TOPE_SONDEO_DIRECTOR_MS = 45 * 60 * 1000;
+export const TOPE_SONDEO_DEFECTO_MS = 8 * 60 * 1000;
+export const ESTANCAMIENTO_DIRECTOR_MS = 20 * 60 * 1000;
+export const VENTANA_REANUDAR_MS = 8 * 60 * 1000;
+
+const TOPES_SONDEO_RUTA = {
+  voz: 5 * 60 * 1000,
+  transcribir: 5 * 60 * 1000,
+  avatar: 8 * 60 * 1000,
+  letra: 5 * 60 * 1000,
+  musica: TOPE_SONDEO_MUSICA_MS,
+  mezcla: 5 * 60 * 1000,
+  partituras: 15 * 60 * 1000,
+  imagen: 8 * 60 * 1000,
+  director: TOPE_SONDEO_DIRECTOR_MS,
+};
+
+export function topeSondeoMs(meta = {}) {
+  const ruta = String(meta.ruta || meta.clase || '');
+  const porRuta = TOPES_SONDEO_RUTA[ruta]
+    || (ruta === 'musica' ? TOPE_SONDEO_MUSICA_MS : TOPE_SONDEO_DEFECTO_MS);
+  const pedido = Number(meta.tope_ms);
+  if (Number.isFinite(pedido) && pedido > 0 && pedido < 60_000) return pedido;
+  return Math.max(Number.isFinite(pedido) && pedido > 0 ? pedido : 0, porRuta);
+}
+
+export function huellaProgresoTrabajo(data = {}) {
+  const etapas = Array.isArray(data.etapas)
+    ? data.etapas.map((e) => `${e?.id || e?.nombre || ''}:${e?.estado || ''}:${e?.detalle || ''}:${e?.hechas ?? ''}`).join('|')
+    : '';
+  return [
+    data.estado || '',
+    data.etapa || '',
+    data.subetapa || '',
+    data.detalle || '',
+    data.mensaje || '',
+    data.hechas ?? '',
+    data.total ?? '',
+    data.progreso ?? '',
+    etapas,
+  ].join('~');
+}
+
+export function esErrorSondeoTransitorio(err, data = {}) {
+  if (data?.transitorio || data?.despertando) return true;
+  const status = Number(err?.status || data?.status || 0);
+  if (status === 429 || status === 502 || status === 503 || status === 504) return true;
+  const msg = String(err?.message || data?.error || data?.aviso || '');
+  if (!msg) return false;
+  if (/tardó demasiado|Consulta no válida|cancelad|no completó|no pudo autenticarse|Se requiere token|Token inválido/i.test(msg)) {
+    return false;
+  }
+  return /no hay conexión|despertando|Failed to fetch|NetworkError|network|timeout|ECONNRESET|502|503|504|temporal|todavía no responde|se cortó un momento/i.test(msg);
+}
+
+export function textoEstadoSondeo(data = {}, seg = 0, cap = {}) {
+  const elapsed = Number.isFinite(Number(seg)) ? Math.max(0, Math.round(Number(seg))) : 0;
+  const etapa = String(data.etapa || data.subetapa || '').trim();
+  const detalle = String(data.detalle || data.mensaje || data.aviso || '').trim();
+  const partes = [];
+  if (data.despertando || data.transitorio) {
+    partes.push(cap.id === 'director' || cap.ruta === 'director' || data.clase === 'director'
+      ? 'El director se está despertando o reconectando'
+      : 'La IA privada se está despertando');
+  } else if (cap.id === 'director' || cap.ruta === 'director') {
+    partes.push('El director sigue trabajando');
+  } else {
+    partes.push('Trabajando');
+  }
+  if (etapa) partes.push(`etapa ${etapa}`);
+  if (detalle && detalle !== etapa) partes.push(detalle);
+  partes.push(`${elapsed} s`);
+  return `${partes.join(' · ')}.`;
+}
 
 export function formatoDuracionMusica(segundos) {
   const n = Math.max(0, Math.round(Number(segundos) || 0));
@@ -337,7 +411,7 @@ export const CAPACIDADES_IA = {
     reanudar: true,
     almacenamiento: 'viam-estudio-director',
     boton: 'Generar pieza',
-    ayuda: 'Pieza de 30 a 60 segundos (canción, minidrama o anuncio). El avance muestra solo las etapas que reporta el director, sin simular porcentaje. Puede tardar 10–20 minutos; si cierras la página, este navegador puede reanudar la consulta.',
+    ayuda: 'Pieza de 30 a 60 segundos (canción, minidrama o anuncio). El avance muestra solo las etapas que reporta el director, sin simular porcentaje. Puede tardar 20–45 minutos, sobre todo en el arranque de clips; si cierras la página, este navegador reanuda la consulta.',
     campos: [
       { name: 'tema', tipo: 'textarea', label: 'Tema de la pieza', required: true, placeholder: 'Qué debe contar la pieza, en una o dos frases.' },
       { name: 'tipo', tipo: 'select', label: 'Tipo', value: 'minidrama', options: [['minidrama', 'Minidrama'], ['video_cancion', 'Video canción'], ['anuncio', 'Anuncio']], ancho: 'medio' },
@@ -403,6 +477,7 @@ const GLOSA_ESTADO = {
 };
 
 const resultados = new Map();
+const consultasEnCurso = new Set();
 
 export function conCapacidad(extra, base = CAPACIDADES_IA) {
   if (!extra?.id) throw new Error('La capacidad necesita id.');
@@ -685,12 +760,25 @@ export function describirEtapas(data = {}) {
     if (!id) continue;
     const estado = String(etapa?.estado || 'pendiente');
     const glosa = GLOSA_ESTADO[estado] || estado;
-    salida.push({ tipo: 'etapa', id, estado, texto: `${id}: ${glosa}` });
+    const extra = String(etapa?.detalle || etapa?.mensaje || '').trim();
+    const avance = Number.isFinite(Number(etapa?.hechas)) && Number.isFinite(Number(etapa?.total)) && Number(etapa.total) > 0
+      ? ` (${Number(etapa.hechas)}/${Number(etapa.total)})`
+      : '';
+    salida.push({
+      tipo: 'etapa',
+      id,
+      estado,
+      texto: extra ? `${id}: ${glosa}${avance} · ${extra}` : `${id}: ${glosa}${avance}`,
+    });
   }
   if (!etapas.length && data.etapa) {
     salida.push({ tipo: 'actual', texto: `Etapa actual: ${String(data.etapa)}` });
   }
-  if (data.despertando) {
+  const detalle = String(data.detalle || data.subetapa || data.mensaje || '').trim();
+  if (detalle) {
+    salida.push({ tipo: 'detalle', texto: detalle });
+  }
+  if (data.despertando || data.transitorio) {
     salida.push({
       tipo: 'aviso',
       texto: 'El servicio se está despertando. Lo de arriba es solo lo que el director ya confirmó.',
@@ -879,25 +967,62 @@ export async function sondearTrabajo(meta, {
 } = {}) {
   if (typeof pedir !== 'function') throw new Error('Falta la consulta del trabajo.');
   const inicio = Number(meta?.iniciado_en) || ahora();
-  const tope = Number(meta?.tope_ms) || (meta?.ruta === 'musica' ? TOPE_SONDEO_MUSICA_MS : 300000);
+  const sesion = ahora();
+  const tope = topeSondeoMs(meta);
+  const esDirector = meta?.ruta === 'director' || meta?.clase === 'director';
+  const estancamientoMs = esDirector ? ESTANCAMIENTO_DIRECTOR_MS : Math.min(tope, 8 * 60 * 1000);
+  const yaVencido = ahora() - inicio >= tope;
   let vueltas = 0;
-  while (ahora() - inicio < tope) {
+  let huella = '';
+  let ultimoAvance = ahora();
+  let ultimoOk = 0;
+  while (true) {
     vueltas += 1;
-    if (vueltas > 800) throw new Error('La consulta del trabajo se detuvo.');
+    if (vueltas > 3000) throw new Error('La consulta del trabajo se detuvo.');
     if (signal?.aborted) throw new Error('Generación cancelada.');
-    await esperar(intervaloMs);
+    if (vueltas > 1) await esperar(intervaloMs);
     if (signal?.aborted) throw new Error('Generación cancelada.');
-    const data = await pedir({
-      clase: meta.clase,
-      ruta: meta.ruta,
-      trabajo_id: meta.trabajo_id,
-      iniciado_en: meta.iniciado_en,
-      sello: meta.sello,
-    });
+    const edad = ahora() - inicio;
+    const edadSesion = ahora() - sesion;
+    if (!yaVencido && edad >= tope) break;
+    if (yaVencido && edadSesion >= VENTANA_REANUDAR_MS) break;
+    let data;
+    try {
+      data = await pedir({
+        clase: meta.clase,
+        ruta: meta.ruta,
+        trabajo_id: meta.trabajo_id,
+        iniciado_en: meta.iniciado_en,
+        sello: meta.sello,
+      });
+    } catch (err) {
+      if (signal?.aborted) throw new Error('Generación cancelada.');
+      if (!esErrorSondeoTransitorio(err)) throw err;
+      data = {
+        estado: 'en_proceso',
+        transitorio: true,
+        despertando: true,
+        aviso: err?.message || 'La consulta se cortó un momento. Sigo esperando.',
+      };
+    }
+    if (data?.transitorio && data?.estado !== 'listo' && data?.estado !== 'fallo') {
+      data = { ...data, estado: data.estado || 'en_proceso', despertando: true };
+    }
     const seg = Math.round((ahora() - inicio) / 1000);
     if (alProgreso) alProgreso(data, seg);
     if (data?.estado === 'listo') return data;
     if (data?.estado === 'fallo') throw new Error(mensajeErrorEstudio(data.error || 'La IA privada no completó el trabajo.', meta));
+    if (!data?.transitorio) ultimoOk = ahora();
+    const siguiente = huellaProgresoTrabajo(data);
+    if (siguiente !== huella) {
+      huella = siguiente;
+      ultimoAvance = ahora();
+    } else if (data?.estado === 'en_proceso' && !data?.transitorio) {
+      ultimoAvance = ahora();
+    }
+    if (ahora() - ultimoAvance >= estancamientoMs && ahora() - (ultimoOk || sesion) >= estancamientoMs) {
+      break;
+    }
   }
   throw new Error('La IA privada tardó demasiado. Puedes volver a intentarlo.');
 }
@@ -911,8 +1036,12 @@ export function pintarEtapas(caja, data) {
   }
   const etapas = Array.isArray(data?.etapas) ? data.etapas : [];
   const listas = etapas.filter((e) => e?.estado === 'listo').length;
-  const barra = etapas.length
-    ? `<div class="estudio-ia-barra" aria-hidden="true"><div style="width:${Math.round((listas / etapas.length) * 100)}%"></div></div>`
+  const total = Number(data?.total);
+  const hechas = Number(data?.hechas);
+  const denom = Number.isFinite(total) && total > 0 ? total : etapas.length;
+  const numer = Number.isFinite(hechas) && hechas >= 0 ? hechas : listas;
+  const barra = denom
+    ? `<div class="estudio-ia-barra" aria-hidden="true"><div style="width:${Math.round((Math.min(numer, denom) / denom) * 100)}%"></div></div>`
     : '';
   caja.innerHTML = barra + lineas.map((linea) => `<p class="estudio-ia-etapa">${escaparHtml(linea.texto)}</p>`).join('');
 }
@@ -1516,12 +1645,37 @@ async function pedirFuncion(funcion, body) {
     throw new Error('No hay conexión con la función del Estudio. Si el sitio acaba de publicar, espera un momento y vuelve a intentar.');
   }
   const data = await respuesta.json().catch(() => ({}));
+  if (body?.trabajo_id) return normalizarConsultaIa(respuesta, data);
   if (!respuesta.ok || data.error) {
     if (data.error) throw new Error(data.error);
     if (respuesta.status === 404 || respuesta.status === 405 || respuesta.status === 501) {
       throw new Error('No está la función del servidor. Publica el sitio con las funciones del Estudio e inténtalo de nuevo.');
     }
     throw new Error('La función del Estudio no respondió con un resultado. Vuelve a intentar en un momento.');
+  }
+  return data;
+}
+
+export function normalizarConsultaIa(respuesta, data = {}) {
+  const status = Number(respuesta?.status || 0);
+  if (status === 429 || status === 502 || status === 503 || status === 504 || status === 0) {
+    return {
+      estado: 'en_proceso',
+      transitorio: true,
+      despertando: true,
+      aviso: data?.error || data?.aviso || 'La consulta se cortó un momento. Sigo esperando.',
+    };
+  }
+  if (data?.estado === 'listo' || data?.estado === 'en_proceso' || data?.estado === 'fallo') return data;
+  if (status === 404 || status === 405 || status === 501) {
+    const err = new Error('No está la función del servidor. Publica el sitio con las funciones del Estudio e inténtalo de nuevo.');
+    err.status = status;
+    throw err;
+  }
+  if (!respuesta?.ok || data?.error) {
+    const err = new Error(data?.error || 'La consulta del trabajo no devolvió un estado. Vuelve a intentar.');
+    err.status = status;
+    throw err;
   }
   return data;
 }
@@ -1636,15 +1790,11 @@ function mostrarAccion(panel, id, visible) {
   if (boton) boton.style.display = visible ? 'inline-block' : 'none';
 }
 
-async function consultarHastaElFinal(meta, status, etapas) {
+async function consultarHastaElFinal(meta, status, etapas, cap = {}) {
   return sondearTrabajo(meta, {
     pedir: (body) => pedirFuncion('estudio-ia-estado', body),
     alProgreso(data, seg) {
-      if (status) {
-        status.textContent = data?.despertando
-          ? `La IA privada se está despertando… (${seg} s)`
-          : `Trabajando… (${seg} s)`;
-      }
+      if (status) status.textContent = textoEstadoSondeo(data, seg, cap.ruta ? cap : meta);
       pintarEtapas(etapas, data);
     },
   });
@@ -1655,11 +1805,12 @@ async function ejecutarCapacidad(cap, valores, status, etapas) {
   const cuerpo = cuerpoCliente(cap.id, valores);
   if (cuerpo.error) throw new Error(cuerpo.error);
   if (status) status.textContent = cap.id === 'director'
-    ? 'El director tarda unos 10–20 minutos. Puedes cerrar y volver a consultar.'
+    ? 'El director puede tardar 20–45 minutos. Puedes cerrar y volver a consultar.'
     : 'Enviando a la IA privada…';
   const meta = await pedirFuncion(cap.funcion, cuerpo);
+  if (!meta.tope_ms) meta.tope_ms = topeSondeoMs(meta);
   if (cap.reanudar) guardarDirector(cap, meta);
-  const data = await consultarHastaElFinal(meta, status, etapas);
+  const data = await consultarHastaElFinal(meta, status, etapas, cap);
   if (meta?.trabajo_id && !data.trabajo_id) data.trabajo_id = meta.trabajo_id;
   return data;
 }
@@ -1671,6 +1822,8 @@ async function generarDesdePanel(cap, doc) {
   const preview = doc.getElementById(`preview-${cap.tabId}`);
   const boton = doc.getElementById(`btn-${cap.tabId}`);
   if (!panel || !boton) return;
+  if (consultasEnCurso.has(cap.tabId)) return;
+  consultasEnCurso.add(cap.tabId);
   boton.disabled = true;
   try {
     const valores = await leerValores(panel);
@@ -1723,6 +1876,7 @@ async function generarDesdePanel(cap, doc) {
     const conservar = /tardó demasiado|despertando|cancelada/i.test(mensaje);
     if (cap.reanudar && !conservar) olvidarDirector(cap);
   } finally {
+    consultasEnCurso.delete(cap.tabId);
     boton.disabled = false;
   }
 }
@@ -1741,9 +1895,14 @@ async function reanudarDirector(cap, doc) {
     if (status) status.textContent = 'No hay una pieza pendiente en este navegador.';
     return;
   }
+  if (consultasEnCurso.has(cap.tabId)) return;
+  consultasEnCurso.add(cap.tabId);
+  const boton = doc.getElementById(`btn-${cap.tabId}`);
+  if (boton) boton.disabled = true;
   try {
     if (status) status.textContent = 'Retomando la consulta del director…';
-    const data = await consultarHastaElFinal(meta, status, etapas);
+    if (!meta.tope_ms) meta.tope_ms = topeSondeoMs(meta);
+    const data = await consultarHastaElFinal(meta, status, etapas, cap);
     const blob = pintarResultado(preview, data, { capacidad: cap.id });
     resultados.set(cap.tabId, { data, blob });
     mostrarAccion(doc.getElementById(`panel-estudio-${cap.tabId}`), 'pizarra', !!blob);
@@ -1751,6 +1910,9 @@ async function reanudarDirector(cap, doc) {
     if (status) status.textContent = 'La pieza del director está lista.';
   } catch (err) {
     if (status) status.textContent = mensajeErrorEstudio(err?.message || 'No se pudo reanudar.', cap);
+  } finally {
+    consultasEnCurso.delete(cap.tabId);
+    if (boton) boton.disabled = false;
   }
 }
 
@@ -1913,6 +2075,7 @@ export function montarEstudio(doc = globalThis.document) {
       if (localStorage.getItem(cap.almacenamiento)) {
         const boton = doc.querySelector(`#panel-estudio-${cap.tabId} [data-accion="reanudar"]`);
         if (boton) boton.style.display = 'inline-block';
+        reanudarDirector(cap, doc);
       }
     } catch { /* navegador sin almacenamiento */ }
   }
@@ -1988,6 +2151,11 @@ if (typeof globalThis !== 'undefined') {
     pestanasVisibles,
     activarPestana,
     sondearTrabajo,
+    topeSondeoMs,
+    huellaProgresoTrabajo,
+    esErrorSondeoTransitorio,
+    textoEstadoSondeo,
+    normalizarConsultaIa,
     pintarEtapas,
     pintarResultado,
     htmlEntrega,

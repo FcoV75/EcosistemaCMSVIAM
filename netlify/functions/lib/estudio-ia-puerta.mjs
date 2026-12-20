@@ -27,8 +27,11 @@ export const RUTAS_IA = {
   mezcla: { clase: 'musica', ruta: 'mezcla', accion: 'estudio_ia_mezcla', topeMs: 5 * 60 * 1000 },
   partituras: { clase: 'musica', ruta: 'partituras', accion: 'estudio_ia_partituras', topeMs: 15 * 60 * 1000 },
   imagen: { clase: 'musica', ruta: 'imagen', accion: 'estudio_ia_imagen', topeMs: 8 * 60 * 1000 },
-  director: { clase: 'director', ruta: 'director', accion: 'estudio_ia_director', topeMs: 25 * 60 * 1000 },
+  director: { clase: 'director', ruta: 'director', accion: 'estudio_ia_director', topeMs: 45 * 60 * 1000 },
 };
+
+/** Tras el tope de trabajo, todavía se puede recoger una pieza que ya terminó. */
+export const CONSULTA_RECUPERACION_MS = 2 * 60 * 60 * 1000;
 
 const MAX_B64 = 4_000_000;
 const MAX_ENTRADA = 5_500_000;
@@ -591,6 +594,51 @@ export async function iniciarTrabajoIa(ruta, body, { fetchImpl = globalThis.fetc
   };
 }
 
+function textoAvance(valor, tope = 240) {
+  const texto = String(valor || '').replace(/\s+/g, ' ').trim();
+  return texto ? texto.slice(0, tope) : '';
+}
+
+function copiarAvanceDirector(destino, data = {}) {
+  const etapa = textoAvance(data.etapa, 80);
+  if (etapa) destino.etapa = etapa;
+  const detalle = textoAvance(data.detalle || data.subetapa || data.mensaje || data.aviso);
+  if (detalle) destino.detalle = detalle;
+  if (data.aviso) destino.aviso = textoAvance(data.aviso);
+  if (data.mensaje) destino.mensaje = textoAvance(data.mensaje);
+  if (data.subetapa) destino.subetapa = textoAvance(data.subetapa, 80);
+  const progreso = Number(data.progreso);
+  if (Number.isFinite(progreso)) destino.progreso = progreso;
+  if (Number.isFinite(Number(data.hechas))) destino.hechas = Number(data.hechas);
+  if (Number.isFinite(Number(data.total))) destino.total = Number(data.total);
+  if (Array.isArray(data.etapas)) {
+    destino.etapas = data.etapas.slice(0, 24).map((etapa) => {
+      const item = {
+        id: textoAvance(etapa?.id || etapa?.nombre, 40),
+        estado: textoAvance(etapa?.estado, 40) || 'pendiente',
+      };
+      const extra = textoAvance(etapa?.detalle || etapa?.mensaje || etapa?.aviso);
+      if (extra) item.detalle = extra;
+      const hecho = Number(etapa?.hechas ?? etapa?.progreso);
+      const total = Number(etapa?.total);
+      if (Number.isFinite(hecho)) item.hechas = hecho;
+      if (Number.isFinite(total)) item.total = total;
+      return item;
+    }).filter((etapa) => etapa.id);
+  }
+  return destino;
+}
+
+function avanceEnProceso(trabajoId, data = {}) {
+  return copiarAvanceDirector({
+    ok: true,
+    estado: 'en_proceso',
+    trabajo_id: trabajoId,
+    etapa: '',
+    etapas: [],
+  }, data);
+}
+
 export async function consultarTrabajoIa({
   clase,
   ruta,
@@ -606,7 +654,9 @@ export async function consultarTrabajoIa({
   }
   const spec = RUTAS_IA[ruta];
   const edad = ahoraMs - Number(iniciadoEn);
-  if (edad > spec.topeMs + 60_000) {
+  const vencido = edad >= spec.topeMs;
+  const fueraDeRecuperacion = edad > spec.topeMs + CONSULTA_RECUPERACION_MS;
+  if (fueraDeRecuperacion) {
     return { ok: true, usar_respaldo: false, estado: 'fallo', error: `La IA privada (${clase}) tardó demasiado. Puedes volver a intentarlo.` };
   }
   const base = urlClaseIa(clase, env);
@@ -621,19 +671,20 @@ export async function consultarTrabajoIa({
     data = await r.json().catch(() => ({}));
   } catch (err) {
     console.warn('[ia-puerta] consulta', ruta, err?.name || 'error');
-    if (edad >= spec.topeMs) {
-      return { ok: true, estado: 'fallo', error: mensajeIaClaro(0, {}, clase, ruta) };
+    if (vencido) {
+      return { ok: true, estado: 'fallo', error: `La IA privada (${clase}) tardó demasiado. Puedes volver a intentarlo.` };
     }
     return {
       ok: true,
       estado: 'en_proceso',
       trabajo_id: trabajoId,
       despertando: true,
+      transitorio: true,
       aviso: mensajeIaClaro(0, {}, clase, ruta),
     };
   }
   if (status === 502 || status === 503 || status === 504) {
-    if (edad >= spec.topeMs) {
+    if (vencido) {
       return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase, ruta) };
     }
     return {
@@ -641,6 +692,7 @@ export async function consultarTrabajoIa({
       estado: 'en_proceso',
       trabajo_id: trabajoId,
       despertando: true,
+      transitorio: true,
       aviso: mensajeIaClaro(status, data, clase, ruta),
     };
   }
@@ -648,15 +700,10 @@ export async function consultarTrabajoIa({
     return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase, ruta) };
   }
   if (data.estado === 'en_proceso') {
-    return {
-      ok: true,
-      estado: 'en_proceso',
-      trabajo_id: trabajoId,
-      etapa: data.etapa || '',
-      etapas: Array.isArray(data.etapas) ? data.etapas : [],
-      hechas: data.hechas,
-      total: data.total,
-    };
+    if (vencido) {
+      return { ok: true, estado: 'fallo', error: `La IA privada (${clase}) tardó demasiado. Puedes volver a intentarlo.` };
+    }
+    return avanceEnProceso(trabajoId, data);
   }
   if (data.estado !== 'listo') {
     return { ok: true, estado: 'fallo', error: mensajeIaClaro(status, data, clase, ruta) };
@@ -692,6 +739,7 @@ export async function consultarTrabajoIa({
   if (Array.isArray(data.segmentos)) entrega.segmentos = data.segmentos.slice(0, 400);
   if (data.duracion_s) entrega.duracion_s = data.duracion_s;
   if (Array.isArray(data.etapas)) entrega.etapas = data.etapas;
+  copiarAvanceDirector(entrega, data);
   if (data.voz_id) entrega.voz_id = String(data.voz_id).slice(0, 40);
   if (data.voz_etiqueta) entrega.voz_etiqueta = String(data.voz_etiqueta).slice(0, 80);
   if (data.tesitura) entrega.tesitura = String(data.tesitura).slice(0, 80);

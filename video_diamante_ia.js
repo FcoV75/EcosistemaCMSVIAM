@@ -124,6 +124,9 @@ async function pedirIa(funcion, body) {
         body: JSON.stringify(body),
     });
     const data = await respuesta.json().catch(() => ({}));
+    if (body?.trabajo_id && globalThis.EstudioViam?.normalizarConsultaIa) {
+        return globalThis.EstudioViam.normalizarConsultaIa(respuesta, data);
+    }
     if (!respuesta.ok || data.error) {
         throw new Error(data.error || "La IA privada no pudo empezar.");
     }
@@ -138,11 +141,13 @@ async function sondearIa(meta, status, signal) {
         pedir: (body) => pedirIa("estudio-ia-estado", body),
         alProgreso(data, seg) {
             if (status) {
-                status.textContent = data?.despertando
-                    ? `AllDiamante se está despertando… (${seg} s)`
-                    : `AllDiamante trabajando… (${seg} s)`;
+                status.textContent = api.textoEstadoSondeo
+                    ? api.textoEstadoSondeo(data, seg, meta)
+                    : (data?.despertando
+                        ? `AllDiamante se está despertando… (${seg} s)`
+                        : `AllDiamante trabajando… (${seg} s)`);
             }
-            if (data?.etapas || data?.etapa || data?.despertando) {
+            if (data?.etapas || data?.etapa || data?.despertando || data?.detalle || data?.hechas != null) {
                 api.pintarEtapas(document.getElementById("alldiamante-etapas"), data);
             }
         },
@@ -244,7 +249,7 @@ async function generarAllDiamante() {
             body.imagen_producto_base64 = await archivoABase64(document.getElementById("alldiamante-producto-foto")?.files?.[0]);
             const nombre = document.getElementById("alldiamante-personaje")?.value?.trim();
             if (nombre) body.personajes = [{ nombre, voz: "es-mx" }];
-            if (status) status.textContent = "El director tarda unos 10–20 minutos. Puedes cerrar y volver.";
+            if (status) status.textContent = "El director puede tardar 20–45 minutos. Puedes cerrar y volver.";
         }
         const funcion = cual === "director" ? "estudio-ia-director" : (cual === "letra" || cual === "musica" || cual === "mezcla" ? "estudio-ia-musica" : "estudio-ia-voz");
         const meta = await pedirIa(funcion, body);
@@ -255,6 +260,12 @@ async function generarAllDiamante() {
         if (status) status.textContent = "Listo.";
     } catch (err) {
         if (status) status.textContent = err.message || "La IA privada no respondió.";
+        if (cual === "director" && /tardó demasiado|despertando|cancelada/i.test(String(err.message || ""))) {
+            const reanudar = document.getElementById("btn-alldiamante-reanudar");
+            if (reanudar) reanudar.style.display = "inline-block";
+        } else if (cual === "director") {
+            localStorage.removeItem(CLAVE_DIRECTOR);
+        }
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -281,11 +292,23 @@ function prepararAllDiamante() {
             if (status) status.textContent = "La pieza del director está lista.";
         } catch (err) {
             if (status) status.textContent = err.message;
+            const boton = document.getElementById("btn-alldiamante-reanudar");
+            if (boton) boton.style.display = "inline-block";
         }
     });
     if (localStorage.getItem(CLAVE_DIRECTOR)) {
         const boton = document.getElementById("btn-alldiamante-reanudar");
         if (boton) boton.style.display = "inline-block";
+        const arrancar = () => boton?.click();
+        if (globalThis.EstudioViam?.sondearTrabajo) arrancar();
+        else {
+            const espera = setInterval(() => {
+                if (!globalThis.EstudioViam?.sondearTrabajo) return;
+                clearInterval(espera);
+                arrancar();
+            }, 50);
+            setTimeout(() => clearInterval(espera), 8000);
+        }
     }
     pintarHerramienta();
 }

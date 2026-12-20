@@ -21,8 +21,12 @@ const {
   htmlBarra,
   htmlPanel,
   sondearTrabajo,
+  topeSondeoMs,
+  textoEstadoSondeo,
+  normalizarConsultaIa,
   textoNotaEstudio,
   mensajeErrorEstudio,
+  TOPE_SONDEO_DIRECTOR_MS,
 } = await import('../estudio_viam_registro.mjs');
 
 const {
@@ -217,6 +221,28 @@ try {
   const despertando = describirEtapas({ etapa: 'guion', despertando: true });
   assert.match(despertando.map((e) => e.texto).join(' '), /Etapa actual: guion/);
   assert.match(despertando.map((e) => e.texto).join(' '), /despertando/);
+  const conDetalle = describirEtapas({
+    hechas: 5,
+    total: 12,
+    etapa: 'clips',
+    detalle: 'clip 2 de 4 en Wan2.2',
+    etapas: [
+      { id: 'guion', estado: 'listo' },
+      { id: 'clips', estado: 'en_proceso', detalle: 'H100', hechas: 1, total: 4 },
+    ],
+  });
+  assert.equal(conDetalle[0].texto, '5 de 12 etapas que reporta el director');
+  assert.match(conDetalle.map((e) => e.texto).join(' '), /clips: en curso \(1\/4\) · H100/);
+  assert.match(conDetalle.map((e) => e.texto).join(' '), /clip 2 de 4 en Wan2.2/);
+  assert.equal(topeSondeoMs({ ruta: 'director' }), TOPE_SONDEO_DIRECTOR_MS);
+  assert.equal(topeSondeoMs({ ruta: 'director', tope_ms: 25 * 60 * 1000 }), TOPE_SONDEO_DIRECTOR_MS);
+  assert.equal(topeSondeoMs({ ruta: 'director', tope_ms: 5000 }), 5000);
+  assert.match(textoEstadoSondeo({ etapa: 'clips', detalle: 'clip 2 de 4' }, 312, { id: 'director' }), /clips/);
+  assert.match(textoEstadoSondeo({ etapa: 'clips' }, 312, { id: 'director' }), /312 s/);
+  const transitorio = normalizarConsultaIa({ status: 504, ok: false }, {});
+  assert.equal(transitorio.transitorio, true);
+  assert.equal(transitorio.estado, 'en_proceso');
+  assert.throws(() => normalizarConsultaIa({ status: 404, ok: false }, {}), /No está la función/);
 
   let reloj = 1000;
   const vistos = [];
@@ -255,6 +281,78 @@ try {
     intervaloMs: 4000,
     pedir: async () => ({ estado: 'en_proceso' }),
   }), /tardó demasiado/);
+
+  reloj = 0;
+  let consultasLargas = 0;
+  const sigueTrasCincoMin = await sondearTrabajo({
+    clase: 'director',
+    ruta: 'director',
+    trabajo_id: 'dirlargo',
+    iniciado_en: 0,
+    sello: 's',
+  }, {
+    ahora: () => reloj,
+    esperar: async (ms) => { reloj += ms; },
+    intervaloMs: 60_000,
+    pedir: async () => {
+      consultasLargas += 1;
+      if (reloj < 6 * 60 * 1000) {
+        return {
+          estado: 'en_proceso',
+          etapa: 'clips',
+          hechas: 5,
+          total: 12,
+          etapas: [{ id: 'clips', estado: 'en_proceso' }],
+        };
+      }
+      return { estado: 'listo', video_url: 'https://example.test/pieza.mp4' };
+    },
+  });
+  assert.equal(sigueTrasCincoMin.estado, 'listo');
+  assert.ok(consultasLargas > 5);
+  assert.ok(reloj >= 6 * 60 * 1000);
+
+  reloj = 0;
+  let cortes = 0;
+  const trasCorte = await sondearTrabajo({
+    clase: 'director',
+    ruta: 'director',
+    trabajo_id: 'dir502',
+    iniciado_en: 0,
+    tope_ms: 20000,
+    sello: 's',
+  }, {
+    ahora: () => reloj,
+    esperar: async (ms) => { reloj += ms; },
+    intervaloMs: 4000,
+    pedir: async () => {
+      cortes += 1;
+      if (cortes === 1) {
+        const err = new Error('La función del Estudio no respondió con un resultado. Vuelve a intentar en un momento.');
+        err.status = 502;
+        throw err;
+      }
+      return { estado: 'listo', video_url: 'https://example.test/pieza.mp4' };
+    },
+  });
+  assert.equal(trasCorte.estado, 'listo');
+  assert.equal(cortes, 2);
+
+  reloj = 50 * 60 * 1000;
+  const recuperado = await sondearTrabajo({
+    clase: 'director',
+    ruta: 'director',
+    trabajo_id: 'dirviejo',
+    iniciado_en: 0,
+    tope_ms: TOPE_SONDEO_DIRECTOR_MS,
+    sello: 's',
+  }, {
+    ahora: () => reloj,
+    esperar: async (ms) => { reloj += ms; },
+    intervaloMs: 4000,
+    pedir: async () => ({ estado: 'listo', video_url: 'https://example.test/tarde.mp4' }),
+  });
+  assert.equal(recuperado.video_url, 'https://example.test/tarde.mp4');
 
   for (const id of ['letra', 'musica', 'partituras', 'avatar', 'director']) {
     const cap = CAPACIDADES_IA[id];
