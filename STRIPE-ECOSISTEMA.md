@@ -106,9 +106,11 @@ RAILWAY_INTERNAL_SECRET=la_misma_cadena_que_ECOSISTEMA_SESSION_SECRET_en_Netlify
 
 ### Descargas de libros (Fase 2)
 
-- Los PDF en `/Assets/Docs/` redirigen a `download-libro` (requieren token firmado).
-- Tras pagar, el código `CMS-XXXXXX` se valida en `verify-comprobante` antes de descargar.
-- Muestra gratuita de 5 min en Obras Literarias vía `libro-muestra` (límite por IP).
+- Los 6 PDF de libros viven en `netlify/private-libros/` (fuera de la carpeta pública). `/Assets/Docs/<libro>.pdf` redirige a `download-libro` y exige token firmado.
+- La cotización `Cotizacion_IAVIAMMusicPublicidad.pdf` sigue pública (`PUBLIC_ALLOWED`).
+- Tras pagar (sitio o Payment Link), `/obras?session_id=cs_...` llama a `obra-descarga-sesion` y entrega la obra más el código `CMS-XXXXXX` acotado a lo pagado.
+- El código `CMS-XXXXXX` se valida en `verify-comprobante` antes de descargar.
+- Muestra gratuita de 5 min en Obras Literarias vía `libro-muestra` (límite por IP); el token `modo: muestra` solo permite vista `inline`.
 
 ### Unificación Fase 3A (Supabase entitlements)
 

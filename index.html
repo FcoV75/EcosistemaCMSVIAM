@@ -616,7 +616,10 @@
             montoTotal: window.currentPaymentTotal,
             nombreProducto: 'Ecosistema CMS VIAM',
             detalle,
-            successUrl: `${origin}/?payment_success=true&session_id={CHECKOUT_SESSION_ID}#pago-general`,
+            pendingServices: window.pendingServices || [],
+            successUrl: detalle === 'obra_literaria'
+              ? `${origin}/obras?session_id={CHECKOUT_SESSION_ID}`
+              : `${origin}/?payment_success=true&session_id={CHECKOUT_SESSION_ID}#pago-general`,
             cancelUrl: `${origin}/?payment_cancelled=true`
          };
       }

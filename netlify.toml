@@ -76,11 +76,53 @@
   timeout = 60
 
 [functions.download-libro]
-  included_files = ["Assets/Docs/**"]
+  included_files = ["netlify/private-libros/**", "Assets/Docs/Cotizacion_IAVIAMMusicPublicidad.pdf"]
+
+[[redirects]]
+  from = "/Assets/Docs/Memorias_Peligrosas.pdf"
+  to = "/.netlify/functions/download-libro?archivo=Memorias_Peligrosas.pdf"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/Assets/Docs/Programacion_Fatal.pdf"
+  to = "/.netlify/functions/download-libro?archivo=Programacion_Fatal.pdf"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/Assets/Docs/Litigio_Mortal.pdf"
+  to = "/.netlify/functions/download-libro?archivo=Litigio_Mortal.pdf"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/Assets/Docs/Busqueda_Impactante.pdf"
+  to = "/.netlify/functions/download-libro?archivo=Busqueda_Impactante.pdf"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/Assets/Docs/EBook_ISometricos.pdf"
+  to = "/.netlify/functions/download-libro?archivo=EBook_ISometricos.pdf"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/Assets/Docs/Poesias_del_Corazon.pdf"
+  to = "/.netlify/functions/download-libro?archivo=Poesias_del_Corazon.pdf"
+  status = 302
+  force = true
 
 [[redirects]]
   from = "/Assets/Docs/:archivo"
   to = "/.netlify/functions/download-libro?archivo=:archivo"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/netlify/private-libros/*"
+  to = "/.netlify/functions/download-libro"
   status = 302
   force = true
 

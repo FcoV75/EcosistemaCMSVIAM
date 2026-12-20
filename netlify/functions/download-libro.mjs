@@ -1,25 +1,21 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { libroPorSlug } from './lib/libros-catalog.mjs';
+import { libroPorSlug, ARCHIVOS_LIBROS_PRIVADOS, COTIZACION_PUBLICA } from './lib/libros-catalog.mjs';
 import { verifyDownloadToken, getSessionSecret } from './lib/ecosistema-auth.mjs';
 import { corsPreflight } from './lib/railway-guard.mjs';
 
-const ALLOWED = new Set([
-  'Memorias_Peligrosas.pdf',
-  'Programacion_Fatal.pdf',
-  'Litigio_Mortal.pdf',
-  'Busqueda_Impactante.pdf',
-  'EBook_ISometricos.pdf',
-  'Poesias_del_Corazon.pdf',
-]);
+const ALLOWED = new Set(ARCHIVOS_LIBROS_PRIVADOS);
 
 /** PDFs públicos (sin token): cotizaciones y materiales de marketing. */
 const PUBLIC_ALLOWED = new Set([
-  'Cotizacion_IAVIAMMusicPublicidad.pdf',
+  COTIZACION_PUBLICA,
 ]);
 
 async function leerPdf(archivo) {
   const candidatos = [
+    join(process.cwd(), 'netlify', 'private-libros', archivo),
+    join(process.cwd(), 'private-libros', archivo),
+    join(process.cwd(), '..', 'netlify', 'private-libros', archivo),
     join(process.cwd(), 'Assets', 'Docs', archivo),
     join(process.cwd(), '..', 'Assets', 'Docs', archivo),
   ];
@@ -82,6 +78,13 @@ export default async (req) => {
     );
   }
 
+  if (payload.modo === 'muestra' && !inline) {
+    return new Response(
+      'La muestra de cortesía solo puede verse en el navegador. Compra la obra para descargarla.',
+      { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+    );
+  }
+
   let archivo = payload.archivo || archivoParam;
   if (!archivo && payload.libro) {
     archivo = libroPorSlug(payload.libro)?.archivo;
@@ -96,7 +99,8 @@ export default async (req) => {
 
   try {
     const bin = await leerPdf(archivo);
-    return pdfResponse(bin, archivo, { inline });
+    const servirInline = payload.modo === 'muestra' ? true : inline;
+    return pdfResponse(bin, archivo, { inline: servirInline });
   } catch (err) {
     console.error('download-libro:', err);
     return new Response('No se pudo entregar el libro en este momento.', { status: 500 });

@@ -3,6 +3,19 @@ import { PRODUCTOS, resolverProducto } from './lib/stripe-catalog.mjs';
 import { getUserFromBearer } from './lib/supabase-admin.mjs';
 import { fusionarUtmEnMetadata } from './lib/utm-metadata.mjs';
 import { opcionesPromoCheckout } from './lib/checkout-session-opts.mjs';
+import { slugDesdeTitulo, slugDesdeMetadataObra } from './lib/libros-catalog.mjs';
+
+const ORIGIN_CMS = 'https://centromultidisciplinarioags.com';
+
+function slugsDesdePending(pendingServices = []) {
+  const slugs = [];
+  for (const item of pendingServices) {
+    if (item?.type !== 'libro') continue;
+    const slug = item.slug || slugDesdeTitulo(item.name) || slugDesdeMetadataObra(item.slug);
+    if (slug && !slugs.includes(slug)) slugs.push(slug);
+  }
+  return slugs;
+}
 
 const GRACIAS_PAGO_IMG =
   process.env.CMS_CHECKOUT_IMAGE_URL ||
@@ -95,6 +108,7 @@ export default async (req) => {
       planTipo,
       producto: productoRaw,
       detalle = '',
+      pendingServices = [],
     } = body;
 
     const producto = resolverProducto(productoRaw, planTipo);
@@ -132,10 +146,16 @@ export default async (req) => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
+      const slugsObra = slugsDesdePending(pendingServices);
+      const detalleFinal = detalle || 'cms_general';
       const { meta: metadata, user } = await metadataBase(req, {
         producto: 'ecosistema_cms_compra',
-        detalle: detalle || 'cms_general',
+        detalle: detalleFinal,
+        ...(slugsObra.length ? { obras: slugsObra.join(',') } : {}),
       }, body);
+      const successObras = detalleFinal === 'obra_literaria'
+        ? `${ORIGIN_CMS}/obras?session_id={CHECKOUT_SESSION_ID}`
+        : null;
       session = await stripe.checkout.sessions.create({
         line_items: [{
           price_data: {
@@ -150,7 +170,7 @@ export default async (req) => {
         }],
         mode: 'payment',
         customer_creation: 'always',
-        success_url: successUrl || `${origin}/?payment_success=true&session_id={CHECKOUT_SESSION_ID}#pago-general`,
+        success_url: successObras || successUrl || `${origin}/?payment_success=true&session_id={CHECKOUT_SESSION_ID}#pago-general`,
         cancel_url: cancelUrl || `${origin}/?payment_cancelled=true`,
         metadata,
         ...(user?.email ? { customer_email: user.email } : {}),

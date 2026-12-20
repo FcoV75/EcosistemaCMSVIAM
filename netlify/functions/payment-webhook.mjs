@@ -1,8 +1,10 @@
 import { getStore } from '@netlify/blobs';
 import Stripe from 'stripe';
-import { emitirLicencia } from './lib/cms-license.mjs';
+import { emitirLicencia, contextoLicenciaDesdeSesion } from './lib/cms-license.mjs';
 import { syncEntitlementsFromMember } from './lib/entitlements-db.mjs';
 import { extraerUtm } from './lib/utm-metadata.mjs';
+import { slugsDesdeSesionStripe, sesionEsCompraObra } from './lib/libros-catalog.mjs';
+import { sesionPagada } from './lib/sesion-pago.mjs';
 
 export default async (req) => {
   if (req.method !== 'POST') {
@@ -19,6 +21,7 @@ export default async (req) => {
     let sessionMetadata = {};
     let customerEmail = null;
     let stripeSession = null;
+    let stripe = null;
 
     // Optional: If Stripe Webhook Secret is present, verify the signature.
     // If it's a Stripe webhook, it should always have 'stripe-signature' header.
@@ -32,7 +35,7 @@ export default async (req) => {
          return new Response('Webhook Error: Missing stripe configuration', { status: 500 });
       }
       
-      const stripe = new Stripe(stripeSecret);
+      stripe = new Stripe(stripeSecret);
       
       if (endpointSecret) {
         try {
@@ -85,13 +88,40 @@ export default async (req) => {
         headers: { 'Content-Type': 'application/json' },
       });
     }
+
+    if (provider === 'stripe' && stripe && stripeSession?.id) {
+      try {
+        stripeSession = await stripe.checkout.sessions.retrieve(stripeSession.id, {
+          expand: ['line_items.data.price'],
+        });
+        sessionMetadata = stripeSession.metadata || sessionMetadata;
+        amount = stripeSession.amount_total ?? amount;
+        customerEmail = stripeSession.customer_details?.email || stripeSession.customer_email || customerEmail;
+      } catch (retrieveErr) {
+        console.error('Webhook retrieve session:', retrieveErr);
+      }
+      if (stripeSession.mode === 'payment' && !sesionPagada(stripeSession)) {
+        return new Response(JSON.stringify({ received: true, pending: true, transactionId }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
     
     // Registrar el pago en Netlify Blobs como completado y pagado
-    const producto = sessionMetadata?.producto
+    const slugs = stripeSession ? slugsDesdeSesionStripe(stripeSession) : [];
+    const esObra = Boolean(
+      sessionMetadata?.producto === 'obra'
+      || sessionMetadata?.detalle === 'obra_literaria'
+      || (stripeSession && sesionEsCompraObra(stripeSession))
+      || slugs.length,
+    );
+    const productoRaw = sessionMetadata?.producto
       || existente?.producto
       || (provider === 'stripe' ? 'ecosistema_cms_compra' : 'pago_externo');
+    const producto = productoRaw === 'obra' || esObra ? 'ecosistema_cms_compra' : productoRaw;
     const plan = sessionMetadata?.plan || existente?.plan || null;
-    const detalle = sessionMetadata?.detalle || existente?.detalle || null;
+    const detalle = esObra ? 'obra_literaria' : (sessionMetadata?.detalle || existente?.detalle || null);
 
     // Stripe envía el mismo evento a todos los endpoints: ignorar productos de ContacNeed
     if (producto === 'contacneed_pro' || producto === 'cms_plus') {
@@ -112,6 +142,7 @@ export default async (req) => {
       producto,
       plan,
       detalle,
+      librosComprados: slugs.length ? slugs : (existente?.librosComprados || null),
       userId: sessionMetadata?.userId || existente?.userId || null,
       customerEmail: customerEmail || existente?.customerEmail || null,
       checkoutSessionId: stripeSession?.id || transactionId,
@@ -126,7 +157,12 @@ export default async (req) => {
     // el código CMS-XXXXXX queda persistido y es reclamable por correo o cuenta.
     if (provider === 'stripe' && !payment.issuedCode) {
       try {
-        const resultado = await emitirLicencia(store, membersStore, transactionId, payment, { pendingServices: [] });
+        const contexto = stripeSession
+          ? contextoLicenciaDesdeSesion(stripeSession)
+          : { pendingServices: [] };
+        const resultado = await emitirLicencia(store, membersStore, transactionId, payment, {
+          pendingServices: contexto.pendingServices,
+        });
         if (resultado?.memberRecord) {
           resultado.memberRecord.customerEmail = payment.customerEmail || null;
           await syncEntitlementsFromMember(resultado.code, resultado.memberRecord, {

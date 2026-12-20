@@ -5,3 +5,5 @@ contacneed/.output/
 contacneed/src/
 artifacts/
 .git/
+# Los 6 PDFs de libros solo viajan empaquetados en download-libro (included_files).
+netlify/private-libros/

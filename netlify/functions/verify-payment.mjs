@@ -9,6 +9,12 @@ import {
   emitirLicencia,
   enriquecerLicenciaConServicios,
 } from './lib/cms-license.mjs';
+import { sesionPagada } from './lib/sesion-pago.mjs';
+import {
+  slugsDesdeSesionStripe,
+  sesionEsCompraObra,
+  pendingServicesDesdeSlugs,
+} from './lib/libros-catalog.mjs';
 
 function stripeSecretKey() {
   try {
@@ -33,6 +39,9 @@ function openBlobStore(name) {
 
 function inferirProductoDesdeSesion(session) {
   const metadata = session.metadata || {};
+  if (metadata.producto === 'obra' || sesionEsCompraObra(session)) {
+    return { producto: 'ecosistema_cms_compra', plan: metadata.plan || null };
+  }
   if (metadata.producto) {
     return { producto: metadata.producto, plan: metadata.plan || null };
   }
@@ -56,18 +65,11 @@ function inferirProductoDesdeSesion(session) {
   return { producto: null, plan: null };
 }
 
-function sesionPagada(session) {
-  if (session.payment_status === 'paid') return true;
-  if (session.status === 'complete') return true;
-  if (session.mode === 'subscription' && session.status === 'complete') {
-    return session.payment_status !== 'unpaid';
-  }
-  return false;
-}
-
 function pagoDesdeSession(session) {
   const inferido = inferirProductoDesdeSesion(session);
   const metadata = session.metadata || {};
+  const slugs = slugsDesdeSesionStripe(session);
+  const esObra = metadata.producto === 'obra' || metadata.detalle === 'obra_literaria' || slugs.length > 0;
   const producto = inferido.producto || metadata.producto || 'ecosistema_cms_compra';
   const plan = inferido.plan || metadata.plan || null;
   return {
@@ -76,9 +78,10 @@ function pagoDesdeSession(session) {
     currency: (session.currency || 'mxn').toUpperCase(),
     timestamp: Date.now(),
     provider: 'stripe',
-    producto,
+    producto: producto === 'obra' ? 'ecosistema_cms_compra' : producto,
     plan,
-    detalle: metadata.detalle || null,
+    detalle: esObra ? 'obra_literaria' : (metadata.detalle || null),
+    librosComprados: slugs.length ? slugs : null,
     userId: metadata.userId || null,
     used: false,
     customerEmail: session.customer_details?.email || session.customer_email || null,
@@ -199,7 +202,7 @@ async function recuperarPagoDesdeStripe(transactionId) {
 
   try {
     const session = await stripe.checkout.sessions.retrieve(id, {
-      expand: ['line_items'],
+      expand: ['line_items.data.price'],
     });
 
     if (!sesionPagada(session)) {
@@ -275,6 +278,19 @@ export default async (req) => {
 
     let payment = await store.get(id, { type: 'json' });
 
+    if (payment && id.startsWith('cs_') && !(payment.librosComprados && payment.librosComprados.length)) {
+      const desdeStripe = await recuperarPagoDesdeStripe(id);
+      if (desdeStripe?.status === 'PAID') {
+        payment = {
+          ...payment,
+          ...desdeStripe,
+          used: payment.used,
+          issuedCode: payment.issuedCode || null,
+        };
+        await store.setJSON(id, payment);
+      }
+    }
+
     if (!payment) {
       const desdeStripe = await recuperarPagoDesdeStripe(id);
       if (desdeStripe?.pendiente) {
@@ -310,12 +326,15 @@ export default async (req) => {
       if (payment.issuedCode) {
         let existente = await membersStore.get(payment.issuedCode, { type: 'json' });
         if (existente) {
-          if (pendingServices?.length) {
+          const serviciosReuso = (pendingServices && pendingServices.length)
+            ? pendingServices
+            : pendingServicesDesdeSlugs(payment.librosComprados || []);
+          if (serviciosReuso.length) {
             existente = await enriquecerLicenciaConServicios(
               membersStore,
               payment.issuedCode,
               payment,
-              pendingServices,
+              serviciosReuso,
             ) || existente;
           }
           const userIdSync = user?.id || payment.userId || payment.metadata?.userId || null;
@@ -345,7 +364,13 @@ export default async (req) => {
       return Response.json({ success: false, error: 'Este ID de transacción ya fue utilizado para generar un comprobante.' }, { status: 400 });
     }
 
-    const resultado = await emitirLicencia(store, membersStore, id, payment, { pendingServices: pendingServices || [] });
+    const servicios = (pendingServices && pendingServices.length)
+      ? pendingServices
+      : pendingServicesDesdeSlugs(payment.librosComprados || []);
+    if (payment.librosComprados?.length && !payment.detalle) {
+      payment.detalle = 'obra_literaria';
+    }
+    const resultado = await emitirLicencia(store, membersStore, id, payment, { pendingServices: servicios });
     const userIdSync = user?.id || payment.userId || payment.metadata?.userId || null;
     if (resultado.memberRecord) {
       resultado.memberRecord.customerEmail = payment.customerEmail || user?.email || null;
