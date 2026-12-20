@@ -1,3 +1,14 @@
+# Los 6 PDFs de libros nunca se sirven como estáticos: token firmado vía download-libro.
+# _redirects tiene precedencia sobre netlify.toml; force (!) evita que un archivo residual gane.
+/Assets/Docs/Memorias_Peligrosas.pdf /.netlify/functions/download-libro?archivo=Memorias_Peligrosas.pdf 302!
+/Assets/Docs/Programacion_Fatal.pdf /.netlify/functions/download-libro?archivo=Programacion_Fatal.pdf 302!
+/Assets/Docs/Litigio_Mortal.pdf /.netlify/functions/download-libro?archivo=Litigio_Mortal.pdf 302!
+/Assets/Docs/Busqueda_Impactante.pdf /.netlify/functions/download-libro?archivo=Busqueda_Impactante.pdf 302!
+/Assets/Docs/EBook_ISometricos.pdf /.netlify/functions/download-libro?archivo=EBook_ISometricos.pdf 302!
+/Assets/Docs/Poesias_del_Corazon.pdf /.netlify/functions/download-libro?archivo=Poesias_del_Corazon.pdf 302!
+/Assets/Docs/:archivo /.netlify/functions/download-libro?archivo=:archivo 302!
+/netlify/private-libros/* /.netlify/functions/download-libro 302!
+
 /video_diamante /video_diamante.html 200
 /musica /musica.html 200
 /curso-promotores /curso-promotores.html 200

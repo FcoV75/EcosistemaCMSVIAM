@@ -38,6 +38,13 @@
     .modal-card { width:min(760px,96vw); max-height:88vh; overflow:auto; background:#0c1124; border:1px solid var(--line); border-radius:18px; padding:1rem; }
     .close { float:right; background:none; color:#fff; border:0; font-size:1.4rem; cursor:pointer; }
     #modal-copy { white-space:pre-line; }
+    #pago-obra-panel { display:none; margin:0 0 1.2rem; background:rgba(12,17,36,.94); border:1px solid var(--accent); border-radius:16px; padding:1.1rem 1.2rem; }
+    #pago-obra-panel.show { display:block; }
+    #pago-obra-panel h2 { margin:0 0 .6rem; font-family:"Cinzel",serif; color:#fff2c3; font-size:1.25rem; }
+    #pago-obra-panel .obra-lista { display:grid; gap:.8rem; margin:1rem 0; }
+    #pago-obra-panel .obra-item { border:1px solid var(--line); border-radius:12px; padding:.8rem; }
+    #pago-obra-panel .obra-item h3 { margin:0 0 .55rem; color:var(--accent2); font-size:1.05rem; }
+    #pago-obra-code { font-size:1.35rem; letter-spacing:2px; color:var(--accent); }
   </style>
   <link rel="stylesheet" href="/Assets/ecosistema-banner.css" />
 </head>
@@ -67,6 +74,17 @@
       <h1>Obras Literarias</h1>
       <p class="subtitle">Catálogo visual con mis obras literarias y técnicas para su compra, hallarás la sinopsis dentro de la misma pestaña y el flujo de compra enlazado al sistema general de pago del CMS.</p>
     </header>
+
+    <section class="panel" id="pago-obra-panel" aria-live="polite">
+      <h2 id="pago-obra-titulo">Verificando tu pago…</h2>
+      <p id="pago-obra-mensaje">Estamos confirmando la compra con Stripe. No cierres esta ventana.</p>
+      <div class="obra-lista" id="pago-obra-lista"></div>
+      <div id="pago-obra-codigo-wrap" style="display:none;margin-top:1rem;padding:1rem;border-radius:12px;background:rgba(0,0,0,.28);">
+        <p style="margin:0 0 .4rem;">Guarda este código para descargar después en <a href="/#descargas-libros" style="color:var(--accent2);">Descargas de libros</a> o en Mi Ecosistema:</p>
+        <strong id="pago-obra-code"></strong>
+        <button class="btn btn-buy" type="button" id="pago-obra-copiar" style="margin-left:.6rem;">Copiar código</button>
+      </div>
+    </section>
 
     <section class="shelf" aria-label="Catálogo de libros">
       <article class="book">
@@ -391,6 +409,105 @@ expresar tus sentimientos mas profundos.'>Ver sinopsis</button>
     }
   </script>
 
+
+  <script>
+    (function iniciarEntregaObra() {
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = (params.get('session_id') || '').trim();
+      if (!/^cs_/.test(sessionId)) return;
+
+      const panel = document.getElementById('pago-obra-panel');
+      const titulo = document.getElementById('pago-obra-titulo');
+      const mensaje = document.getElementById('pago-obra-mensaje');
+      const lista = document.getElementById('pago-obra-lista');
+      const codigoWrap = document.getElementById('pago-obra-codigo-wrap');
+      const codigoEl = document.getElementById('pago-obra-code');
+      const copiarBtn = document.getElementById('pago-obra-copiar');
+      panel.classList.add('show');
+
+      let intentos = 0;
+      const maxIntentos = 8;
+
+      function limpiarUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('session_id');
+        const limpia = url.pathname + (url.searchParams.toString() ? `?${url.searchParams}` : '') + url.hash;
+        window.history.replaceState({}, document.title, limpia || '/obras');
+      }
+
+      function mostrarError(texto) {
+        titulo.textContent = 'No pudimos confirmar la descarga';
+        mensaje.textContent = texto || 'Verifica el pago o usa tu código CMS-XXXXXX en Descargar libros ya pagados.';
+      }
+
+      function mostrarExito(data) {
+        titulo.textContent = '¡Pago confirmado! Tu obra está lista para descargar';
+        mensaje.textContent = 'Descarga el archivo en tu dispositivo o ábrelo en el navegador.';
+        lista.innerHTML = '';
+        (data.obras || []).forEach((obra) => {
+          const item = document.createElement('div');
+          item.className = 'obra-item';
+          item.innerHTML = `
+            <h3>${obra.titulo || obra.slug}</h3>
+            <div class="actions">
+              <a class="btn btn-buy" href="${obra.downloadUrl}">Descargar en mi dispositivo</a>
+              <a class="btn" href="${obra.viewUrl}" target="_blank" rel="noreferrer">Ver en navegador</a>
+            </div>
+          `;
+          lista.appendChild(item);
+        });
+        if (data.code) {
+          codigoEl.textContent = data.code;
+          codigoWrap.style.display = 'block';
+          try { localStorage.setItem('cms_comprobante_code', data.code); } catch (e) { /* ignore */ }
+        }
+        limpiarUrl();
+      }
+
+      copiarBtn.addEventListener('click', async () => {
+        const code = codigoEl.textContent || '';
+        try {
+          await navigator.clipboard.writeText(code);
+          copiarBtn.textContent = 'Código copiado';
+        } catch (e) {
+          copiarBtn.textContent = code;
+        }
+      });
+
+      async function verificar() {
+        intentos += 1;
+        try {
+          const r = await fetch('/.netlify/functions/obra-descarga-sesion', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ session_id: sessionId }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (data.ok && data.code) {
+            mostrarExito(data);
+            return;
+          }
+          if (data.status === 'pending' && intentos < maxIntentos) {
+            titulo.textContent = 'Confirmando tu pago…';
+            mensaje.textContent = 'Stripe aún está confirmando el cobro. Reintentamos en unos segundos.';
+            setTimeout(verificar, 2500);
+            return;
+          }
+          mostrarError(data.error);
+          if (data.status !== 'pending') limpiarUrl();
+        } catch (err) {
+          if (intentos < maxIntentos) {
+            mensaje.textContent = 'Reintentando la verificación del pago…';
+            setTimeout(verificar, 2500);
+            return;
+          }
+          mostrarError('Error de conexión al verificar el pago.');
+        }
+      }
+
+      verificar();
+    })();
+  </script>
 
   <script src="/Assets/utm-capture.js"></script>
   <script src="/Assets/ecosistema-banner.js" defer></script>

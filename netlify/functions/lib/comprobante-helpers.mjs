@@ -58,6 +58,7 @@ export function tieneAccesoLibros(code, memberData, libroSlug = null) {
   const compraCms =
     ents.includes('ecosistema_cms_compra') ||
     memberData.producto === 'ecosistema_cms_compra' ||
+    memberData.producto === 'obra' ||
     memberData.detalle === 'obra_literaria' ||
     memberData.detalle === 'cms_general' ||
     memberData.detalle === 'sincronia_nexus_mixto';
@@ -67,6 +68,13 @@ export function tieneAccesoLibros(code, memberData, libroSlug = null) {
 
   if (!libroSlug) return true;
   const comprados = memberData.librosComprados;
+  const compraObraAcotada =
+    memberData.detalle === 'obra_literaria' ||
+    memberData.producto === 'obra' ||
+    (Array.isArray(comprados) && comprados.length > 0);
+  if (compraObraAcotada) {
+    return Array.isArray(comprados) && comprados.includes(libroSlug);
+  }
   if (!Array.isArray(comprados) || comprados.length === 0) return true;
   return comprados.includes(libroSlug);
 }
