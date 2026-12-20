@@ -17,6 +17,8 @@ const {
   iniciarTrabajoIa,
   consultarTrabajoIa,
   mensajeIaClaro,
+  RUTAS_IA,
+  CONSULTA_RECUPERACION_MS,
 } = await import('../netlify/functions/lib/estudio-ia-puerta.mjs');
 const { enforceRateLimit } = await import('../netlify/functions/lib/railway-guard.mjs');
 const { default: vozHandler } = await import('../netlify/functions/estudio-ia-voz.mjs');
@@ -259,6 +261,64 @@ try {
   const payload = await response.json();
   assert.equal(payload.pendiente, true);
   assert.equal(JSON.stringify(payload).includes('CLAVE!SECRETA'), false);
+
+  assert.equal(RUTAS_IA.director.topeMs, 45 * 60 * 1000);
+  assert.ok(CONSULTA_RECUPERACION_MS >= 60 * 60 * 1000);
+  globalThis.fetch = async () => json({ ok: true, trabajo_id: 'dirlate1', estado: 'en_proceso' });
+  const dirArranque = await iniciarTrabajoIa('director', {
+    tema: 'Nora descubre el engaño',
+    tipo: 'minidrama',
+    duracion_s: 30,
+    formato: '9:16',
+  });
+  assert.equal(dirArranque.tope_ms, 45 * 60 * 1000);
+  globalThis.fetch = async () => json({
+    estado: 'en_proceso',
+    etapa: 'clips',
+    detalle: 'clip 2 de 4',
+    hechas: 5,
+    total: 12,
+    etapas: [{ id: 'clips', estado: 'en_proceso', detalle: 'Wan2.2' }],
+  });
+  const avance = await consultarTrabajoIa({
+    clase: 'director',
+    ruta: 'director',
+    trabajoId: dirArranque.trabajo_id,
+    iniciadoEn: dirArranque.iniciado_en,
+    sello: dirArranque.sello,
+  });
+  assert.equal(avance.estado, 'en_proceso');
+  assert.equal(avance.detalle, 'clip 2 de 4');
+  assert.equal(avance.etapas[0].detalle, 'Wan2.2');
+
+  globalThis.fetch = async () => json({
+    estado: 'listo',
+    video_base64: 'C'.repeat(80),
+    mime: 'video/mp4',
+    etapas: [{ id: 'montaje', estado: 'listo' }],
+  });
+  const tarde = await consultarTrabajoIa({
+    clase: 'director',
+    ruta: 'director',
+    trabajoId: dirArranque.trabajo_id,
+    iniciadoEn: dirArranque.iniciado_en,
+    sello: dirArranque.sello,
+    ahoraMs: dirArranque.iniciado_en + RUTAS_IA.director.topeMs + 5 * 60 * 1000,
+  });
+  assert.equal(tarde.estado, 'listo');
+  assert.equal(tarde.video_base64.length, 80);
+
+  globalThis.fetch = async () => json({ estado: 'en_proceso', etapa: 'clips' });
+  const vencido = await consultarTrabajoIa({
+    clase: 'director',
+    ruta: 'director',
+    trabajoId: dirArranque.trabajo_id,
+    iniciadoEn: dirArranque.iniciado_en,
+    sello: dirArranque.sello,
+    ahoraMs: dirArranque.iniciado_en + RUTAS_IA.director.topeMs + 1000,
+  });
+  assert.equal(vencido.estado, 'fallo');
+  assert.match(vencido.error, /tardó demasiado/);
 
   console.log('test_estudio_ia_puerta: ok');
 } finally {

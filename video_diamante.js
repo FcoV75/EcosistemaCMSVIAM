@@ -780,6 +780,9 @@ async function generarImagenIA() {
                             body: JSON.stringify(body),
                         });
                         const data = await r.json().catch(() => ({}));
+                        if (globalThis.EstudioViam?.normalizarConsultaIa) {
+                            return globalThis.EstudioViam.normalizarConsultaIa(r, data);
+                        }
                         if (!r.ok || data.error) throw new Error(data.error || "No se pudo consultar la IA privada.");
                         return data;
                     },
@@ -1257,6 +1260,9 @@ async function pedirFuncionIa(funcion, body) {
         body: JSON.stringify(body),
     });
     const data = await respuesta.json().catch(() => ({}));
+    if (body?.trabajo_id && window.EstudioViam?.normalizarConsultaIa) {
+        return window.EstudioViam.normalizarConsultaIa(respuesta, data);
+    }
     if (!respuesta.ok || data.error) {
         throw new Error(data.error || "La IA privada no pudo empezar la locución.");
     }
