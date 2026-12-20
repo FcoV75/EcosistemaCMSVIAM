@@ -12,6 +12,7 @@ import {
   createBillingPortalSessionFn,
   createCheckoutSessionFn,
 } from '../server/stripe.functions'
+import { obtenerUtm } from '../lib/utm'
 
 
 
@@ -65,16 +66,6 @@ export function StripeSubscriptionModal({ open, onClose, onOpenAuth }: StripeSub
 
   const startStripe = async (plan: 'monthly' | 'annual') => {
 
-    if (!user) {
-
-      requireLogin()
-
-      return
-
-    }
-
-
-
     setLoadingPlan(plan)
 
     setError(null)
@@ -83,7 +74,7 @@ export function StripeSubscriptionModal({ open, onClose, onOpenAuth }: StripeSub
 
     try {
 
-      const session = await createCheckoutSessionFn({ data: { plan } })
+      const session = await createCheckoutSessionFn({ data: { plan, ...obtenerUtm() } })
 
       window.location.href = session.url
 
@@ -100,7 +91,8 @@ export function StripeSubscriptionModal({ open, onClose, onOpenAuth }: StripeSub
           body: JSON.stringify({
             planTipo: plan === 'annual' ? 'anual' : 'mensual',
             plan,
-            userId: user.id,
+            ...(user?.id ? { userId: user.id } : {}),
+            ...obtenerUtm(),
             successUrl: `${window.location.origin}/?payment_success=true&session_id={CHECKOUT_SESSION_ID}`,
             cancelUrl: `${window.location.origin}/?payment_cancelled=true`,
           }),

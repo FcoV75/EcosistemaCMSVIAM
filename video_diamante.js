@@ -3110,15 +3110,16 @@ async function iniciarStripe(planTipo) {
         const headers = window.EcosistemaCuenta
             ? await window.EcosistemaCuenta.authHeaders({ "Content-Type": "application/json" })
             : { "Content-Type": "application/json" };
-        const r = await fetch("/.netlify/functions/create-checkout-session", {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
+        const checkoutBody = {
                 producto: "video_diamante_premium",
                 planTipo,
                 successUrl: `${origin}/video_diamante.html?payment_success=true&session_id={CHECKOUT_SESSION_ID}`,
                 cancelUrl: `${origin}/video_diamante.html?payment_cancelled=true`
-            })
+            };
+        const r = await fetch("/.netlify/functions/create-checkout-session", {
+            method: "POST",
+            headers,
+            body: JSON.stringify(window.EcosistemaUtm ? window.EcosistemaUtm.adjuntar(checkoutBody) : checkoutBody)
         });
         const d = await r.json();
         if (r.ok && d.url) window.location.href = d.url;
@@ -4105,9 +4106,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         verificationStatus.textContent = "Consultando Stripe...";
         verificationStatus.style.color = "#D4AF37";
         try {
+            const headers = window.EcosistemaCuenta
+                ? await window.EcosistemaCuenta.authHeaders({ "Content-Type": "application/json" })
+                : { "Content-Type": "application/json" };
             const r = await fetch("/.netlify/functions/verify-payment", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers,
                 body: JSON.stringify({ transactionId: val, productoRequerido: "video_diamante_premium" })
             });
             const d = await r.json();
@@ -4116,7 +4120,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 localStorage.setItem("video_diamante_premium_code", d.code || val);
                 const vr = await verificarMembresiaDetalle(d.code || val);
                 if (vr.ok) premiumMeta = { daysLeft: vr.daysLeft, status: vr.status, permanent: !!vr.permanent };
-                verificationStatus.textContent = "¡Premium activado!";
+                verificationStatus.textContent = d.code
+                    ? `¡Premium activado! Tu código es ${d.code}. Si pagaste sin cuenta, entra en /mi-ecosistema con el mismo correo de Stripe.`
+                    : "¡Premium activado!";
                 verificationStatus.style.color = "#00FF66";
                 actualizarIndicadorPlan();
                 actualizarAvisoAudio();

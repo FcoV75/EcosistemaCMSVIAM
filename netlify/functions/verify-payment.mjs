@@ -1,9 +1,14 @@
 import { getStore } from '@netlify/blobs';
 import Stripe from 'stripe';
-import { syncEntitlementsFromMember } from './lib/entitlements-db.mjs';
+import { syncEntitlementsFromMember, vincularEntitlementsPorEmail } from './lib/entitlements-db.mjs';
 import { getUserFromBearer } from './lib/supabase-admin.mjs';
-const PRODUCTOS_VIDEO_DIAMANTE = new Set(['video_diamante_premium']);
-const MONTOS_VIDEO_DIAMANTE = new Set([30000, 300000]);
+import {
+  PRODUCTOS_VIDEO_DIAMANTE,
+  MONTOS_VIDEO_DIAMANTE,
+  duracionDias,
+  emitirLicencia,
+  enriquecerLicenciaConServicios,
+} from './lib/cms-license.mjs';
 
 function stripeSecretKey() {
   try {
@@ -24,69 +29,6 @@ function openBlobStore(name) {
     return getStore(name, { siteID, token });
   }
   return getStore(name);
-}
-
-function duracionDias(plan, producto, entitlements = []) {
-  if (plan === 'anual') return 365;
-  if (plan === 'mensual') return 30;
-  if (entitlements.includes('ecosistema_cms_compra') && !entitlements.includes('sincronia_nexus')) {
-    return 3650;
-  }
-  if (producto === 'sincronia_nexus') return plan === 'anual' ? 365 : 30;
-  if (producto === 'video_diamante_premium') return 30;
-  return 30;
-}
-
-const TITULO_LIBRO_SLUG = {
-  'Memorias Peligrosas': 'memorias-peligrosas',
-  'Programación Fatal': 'programacion-fatal',
-  'Litigio Mortal': 'litigio-mortal',
-  'Búsqueda Impactante (El cuerpo perdido)': 'busqueda-impactante',
-  'Libro Técnico Profesional': 'ebook-isometricos',
-  'Ejercicios Isotónicos e Isométricos para Fortalecer tu Cuerpo en Casa': 'ebook-isometricos',
-  'Poesías del Corazón': 'poesias-del-corazon',
-};
-
-function slugDesdeTituloLibro(titulo) {
-  return TITULO_LIBRO_SLUG[String(titulo || '').trim()] || null;
-}
-
-function construirEntitlements(payment, pendingServices = []) {
-  const entitlements = new Set();
-  const librosComprados = new Set();
-  let nexusPlan = payment.plan || null;
-
-  const producto = payment.producto || 'ecosistema_cms_compra';
-  if (producto === 'sincronia_nexus') entitlements.add('sincronia_nexus');
-  if (producto === 'ecosistema_cms_compra') entitlements.add('ecosistema_cms_compra');
-  if (producto === 'video_diamante_premium') entitlements.add('video_diamante_premium');
-
-  if (payment.detalle === 'obra_literaria') entitlements.add('ecosistema_cms_compra');
-  if (payment.detalle === 'consulta_cms') entitlements.add('consulta_cms');
-  if (payment.detalle === 'sincronia_nexus_mixto') {
-    entitlements.add('sincronia_nexus');
-    entitlements.add('ecosistema_cms_compra');
-  }
-  if (payment.detalle === 'cms_general') entitlements.add('ecosistema_cms_compra');
-
-  for (const item of pendingServices) {
-    if (item?.type === 'membresia') {
-      entitlements.add('sincronia_nexus');
-      nexusPlan = item.name === 'Anual' ? 'anual' : 'mensual';
-    }
-    if (item?.type === 'consulta') entitlements.add('consulta_cms');
-    if (item?.type === 'libro') {
-      entitlements.add('ecosistema_cms_compra');
-      const slug = item.slug || slugDesdeTituloLibro(item.name);
-      if (slug) librosComprados.add(slug);
-    }
-  }
-
-  return {
-    entitlements: [...entitlements],
-    librosComprados: [...librosComprados],
-    nexusPlan,
-  };
 }
 
 function inferirProductoDesdeSesion(session) {
@@ -304,49 +246,6 @@ function productoCoincide(payment, productoRequerido) {
   return null;
 }
 
-async function emitirLicencia(store, membersStore, transactionId, payment, context = {}) {
-  const { pendingServices = [] } = context;
-  const productoBase = payment.producto || 'ecosistema_cms_compra';
-  const { entitlements, librosComprados, nexusPlan } = construirEntitlements(payment, pendingServices);
-  const plan = nexusPlan || payment.plan || null;
-  const productoPrincipal = entitlements.includes('sincronia_nexus')
-    ? 'sincronia_nexus'
-    : productoBase;
-  const generatedCode = 'CMS-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-  const durationDays = duracionDias(plan, productoPrincipal, entitlements);
-
-  const memberRecord = {
-    startDate: Date.now(),
-    durationDays,
-    producto: productoPrincipal,
-    plan,
-    entitlements,
-    librosComprados: librosComprados.length ? librosComprados : null,
-    detalle: payment.detalle || null,
-    transactionId: transactionId.trim(),
-    usage: {},
-  };
-
-  await membersStore.setJSON(generatedCode, memberRecord);
-
-  payment.used = true;
-  payment.issuedCode = generatedCode;
-  await store.setJSON(transactionId.trim(), payment);
-
-  return {
-    success: true,
-    code: generatedCode,
-    memberRecord,
-    producto: productoPrincipal,
-    plan,
-    durationDays,
-    entitlements,
-    tieneNexus: entitlements.includes('sincronia_nexus'),
-    tieneLibros: entitlements.includes('ecosistema_cms_compra'),
-    esVideoDiamante: PRODUCTOS_VIDEO_DIAMANTE.has(productoBase),
-  };
-}
-
 export default async (req) => {
   if (req.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405 });
@@ -403,10 +302,33 @@ export default async (req) => {
       }, { status: 400 });
     }
 
+    const user = await getUserFromBearer(req);
+    if (user?.email && !payment.customerEmail) payment.customerEmail = user.email;
+    if (user?.id && !payment.userId) payment.userId = user.id;
+
     if (payment.used) {
       if (payment.issuedCode) {
-        const existente = await membersStore.get(payment.issuedCode, { type: 'json' });
+        let existente = await membersStore.get(payment.issuedCode, { type: 'json' });
         if (existente) {
+          if (pendingServices?.length) {
+            existente = await enriquecerLicenciaConServicios(
+              membersStore,
+              payment.issuedCode,
+              payment,
+              pendingServices,
+            ) || existente;
+          }
+          const userIdSync = user?.id || payment.userId || payment.metadata?.userId || null;
+          await syncEntitlementsFromMember(payment.issuedCode, {
+            ...existente,
+            customerEmail: existente.customerEmail || payment.customerEmail || user?.email || null,
+          }, {
+            userId: userIdSync,
+            stripeSessionId: id,
+          });
+          if (user?.id && user?.email) {
+            await vincularEntitlementsPorEmail(user.email, user.id);
+          }
           return Response.json({
             success: true,
             code: payment.issuedCode,
@@ -414,6 +336,8 @@ export default async (req) => {
             plan: payment.plan,
             durationDays: duracionDias(payment.plan, payment.producto, []),
             esVideoDiamante: PRODUCTOS_VIDEO_DIAMANTE.has(payment.producto),
+            customerEmail: payment.customerEmail || user?.email || null,
+            guest: !userIdSync,
             reutilizado: true,
           }, { status: 200 });
         }
@@ -422,16 +346,23 @@ export default async (req) => {
     }
 
     const resultado = await emitirLicencia(store, membersStore, id, payment, { pendingServices: pendingServices || [] });
-    const user = await getUserFromBearer(req);
     const userIdSync = user?.id || payment.userId || payment.metadata?.userId || null;
     if (resultado.memberRecord) {
+      resultado.memberRecord.customerEmail = payment.customerEmail || user?.email || null;
       await syncEntitlementsFromMember(resultado.code, resultado.memberRecord, {
         userId: userIdSync,
         stripeSessionId: id,
       });
     }
+    if (user?.id && user?.email) {
+      await vincularEntitlementsPorEmail(user.email, user.id);
+    }
     const { memberRecord, ...respuesta } = resultado;
-    return Response.json(respuesta, { status: 200 });
+    return Response.json({
+      ...respuesta,
+      customerEmail: payment.customerEmail || user?.email || null,
+      guest: !userIdSync,
+    }, { status: 200 });
   } catch (err) {
     console.error('Verify error:', err);
     return Response.json({

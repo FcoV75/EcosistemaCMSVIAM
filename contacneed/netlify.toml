@@ -25,3 +25,53 @@
 # force production rebuild 2026-08-13T22:10:00Z (promotora UX #13)
 
 # force production rebuild after base dir rename to contacneed (no spaces)
+
+[[redirects]]
+  from = "/yt"
+  to = "/circulo-cms-plus?utm_source=youtube&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/youtube"
+  to = "/circulo-cms-plus?utm_source=youtube&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/tiktok"
+  to = "/circulo-cms-plus?utm_source=tiktok&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/tt"
+  to = "/circulo-cms-plus?utm_source=tiktok&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/fb"
+  to = "/circulo-cms-plus?utm_source=facebook&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/ig"
+  to = "/circulo-cms-plus?utm_source=instagram&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/instagram"
+  to = "/circulo-cms-plus?utm_source=instagram&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/linkedin"
+  to = "/circulo-cms-plus?utm_source=linkedin&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/x"
+  to = "/circulo-cms-plus?utm_source=x&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/twitter"
+  to = "/circulo-cms-plus?utm_source=x&utm_medium=social&utm_campaign=bio"
+  status = 302

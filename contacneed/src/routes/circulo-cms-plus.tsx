@@ -26,6 +26,7 @@ import {
   usarCreditoCmsPlusFn,
 } from '../server/cms-plus.functions'
 import { confirmStripeSessionFn, createCmsPlusCheckoutFn } from '../server/stripe.functions'
+import { obtenerUtm } from '../lib/utm'
 
 type CirculoSearch = {
   invite?: string
@@ -105,13 +106,16 @@ function CirculoCmsPlusContent({ onOpenStripe }: { onOpenStripe: () => void }) {
           queryClient.invalidateQueries({ queryKey: ['mi-cms-plus'] })
         })
         .catch((err) => {
-          setMsg(err instanceof Error ? err.message : 'Pago recibido; activando membresía…')
+          const fallback = user
+            ? (err instanceof Error ? err.message : 'Pago recibido; activando membresía…')
+            : 'Pago recibido. Revisa tu correo: te enviamos el código CMS-XXXXXX. Crea o entra a tu cuenta con el mismo correo de Stripe para activar el acceso.'
+          setMsg(fallback)
           queryClient.invalidateQueries({ queryKey: ['mi-cms-plus'] })
         })
     } else if (search.payment_cancelled === 'true') {
       setMsg('Pago cancelado. Puedes elegir tu nivel cuando quieras.')
     }
-  }, [search.payment_success, search.payment_cancelled, search.session_id, queryClient])
+  }, [search.payment_success, search.payment_cancelled, search.session_id, queryClient, user])
 
   useEffect(() => {
     if (!search.invite || !user) return
@@ -127,7 +131,7 @@ function CirculoCmsPlusContent({ onOpenStripe }: { onOpenStripe: () => void }) {
 
   const checkoutMutation = useMutation({
     mutationFn: (payload: { nivel: CmsPlusNivel; billing: CmsPlusBilling }) =>
-      createCmsPlusCheckoutFn({ data: payload }),
+      createCmsPlusCheckoutFn({ data: { ...payload, ...obtenerUtm() } }),
     onSuccess: (result) => {
       window.location.href = result.url
     },
@@ -228,10 +232,6 @@ function CirculoCmsPlusContent({ onOpenStripe }: { onOpenStripe: () => void }) {
   }, [membership])
 
   const startCheckout = (nivel: CmsPlusNivel) => {
-    if (!user) {
-      setMsg('Inicia sesión para unirte al Círculo CMS-Plus.')
-      return
-    }
     setCheckoutNivel(nivel)
     setMsg(null)
     checkoutMutation.mutate({ nivel, billing })
@@ -256,6 +256,10 @@ function CirculoCmsPlusContent({ onOpenStripe }: { onOpenStripe: () => void }) {
           <Badge icon={<Users size={14} />} text="Círculo de cuidado" />
           <Badge icon={<Shield size={14} />} text="No es pirámide" />
         </div>
+        <p className="mt-4 text-sm text-amber-100/80">
+          Lanzamiento: en Stripe Checkout usa el código <strong>VIAM30</strong> para 30% de descuento el primer mes.
+          Puedes pagar y luego crear tu cuenta con el mismo correo.
+        </p>
         {activeTierLabel && membership?.nivel && (
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <CmsPlusBadge nivel={membership.nivel} />

@@ -1,4 +1,4 @@
-import { fetchEntitlementsByUser, vincularCodigoAUsuario } from './lib/entitlements-db.mjs';
+import { fetchEntitlementsByUser, vincularCodigoAUsuario, vincularEntitlementsPorEmail } from './lib/entitlements-db.mjs';
 import { getUserFromBearer } from './lib/supabase-admin.mjs';
 import { corsPreflight, jsonResponse } from './lib/railway-guard.mjs';
 
@@ -20,6 +20,9 @@ export default async (req) => {
   }
 
   if (req.method === 'GET') {
+    if (user.email) {
+      await vincularEntitlementsPorEmail(user.email, user.id);
+    }
     const rows = await fetchEntitlementsByUser(user.id);
     const productos = rows.map((r) => ({
       producto: r.producto,

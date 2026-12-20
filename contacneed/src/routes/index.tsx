@@ -38,7 +38,11 @@ function HomePage() {
           window.history.replaceState({}, '', window.location.pathname)
         })
         .catch((error: Error) => {
-          setPaymentMessage(error.message || 'No se pudo confirmar el pago.')
+          setPaymentMessage(
+            error.message === 'Not authenticated'
+              ? 'Pago recibido. Revisa tu correo: te enviamos el código CMS-XXXXXX. Crea o entra con el mismo correo de Stripe para activar PRO.'
+              : error.message || 'No se pudo confirmar el pago.',
+          )
         })
     }
   }, [])

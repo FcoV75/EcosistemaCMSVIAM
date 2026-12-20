@@ -506,6 +506,28 @@
             <button type="button" class="btn-miembro-activo" id="btn-ya-soy-miembro">🔑 Ya soy miembro Premium</button>
         </div>
 
+        <div class="seccion-panel" id="upgrade-cms-plus" style="border-color:#D4AF37;">
+            <h2>Ruta de crecimiento: Free → Premium → CMS-Plus</h2>
+            <p style="font-size:0.9rem;color:#BCB4B4;margin-bottom:12px;">Empieza gratis, desbloquea Premium o súbete al club completo. En Stripe Checkout usa <strong>VIAM30</strong> para 30% de descuento el primer mes de suscripción.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+                <div style="border:1px solid #403B3B;border-radius:8px;padding:12px;">
+                    <strong>Free</strong>
+                    <p style="font-size:0.85rem;color:#BCB4B4;">Video de 5–8 s, 1 clip al día, marca de agua.</p>
+                    <span style="font-size:0.82rem;color:#FFFD00;">Ya estás aquí si no tienes Premium.</span>
+                </div>
+                <div style="border:1px solid #403B3B;border-radius:8px;padding:12px;">
+                    <strong>Video Diamante Premium</strong>
+                    <p style="font-size:0.85rem;color:#BCB4B4;">$300 MXN/mes · hasta 1 hora, Estudio completo, sin marca de agua.</p>
+                    <button type="button" class="btn-premium-plan" onclick="document.getElementById('btn-plan-mensual').click();">Pagar Premium $300</button>
+                </div>
+                <div style="border:1px solid #D4AF37;border-radius:8px;padding:12px;">
+                    <strong>Círculo CMS-Plus</strong>
+                    <p style="font-size:0.85rem;color:#BCB4B4;">$499–$2,499 MXN/mes · incluye Video Diamante + Sincronía NEXUS + ContacNeed PRO + IA VIAM.</p>
+                    <a class="btn-premium-plan" href="https://contacneed.com/circulo-cms-plus" target="_blank" rel="noreferrer" style="display:inline-block;text-decoration:none;text-align:center;">Ver CMS-Plus</a>
+                </div>
+            </div>
+        </div>
+
         <div class="panel-bienvenida-premium" id="panel-bienvenida-premium" style="display:none;">
             <h2>💎 Bienvenido a Video Diamante Premium</h2>
             <p id="premium-welcome-msg" style="color:#FFFD00;font-weight:bold;font-size:0.95rem;"></p>
@@ -1085,6 +1107,7 @@
     </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+    <script src="/Assets/utm-capture.js"></script>
     <script src="/Assets/ecosistema-cuenta.js"></script>
     <script src="/Assets/ecosistema-banner.js" defer></script>
     <script src="video_diamante.js"></script>

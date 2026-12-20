@@ -1,19 +1,24 @@
 import Stripe from 'stripe';
 import { PRODUCTOS, resolverProducto } from './lib/stripe-catalog.mjs';
 import { getUserFromBearer } from './lib/supabase-admin.mjs';
+import { fusionarUtmEnMetadata } from './lib/utm-metadata.mjs';
+import { opcionesPromoCheckout } from './lib/checkout-session-opts.mjs';
 
 const GRACIAS_PAGO_IMG =
   process.env.CMS_CHECKOUT_IMAGE_URL ||
   'https://centromultidisciplinarioags.com/Assets/Images/Gracias_Pago_CMS.png';
 
-function metadataBase(req, extra = {}) {
-  const meta = { ...extra };
+function metadataBase(req, extra = {}, body = {}) {
+  const meta = fusionarUtmEnMetadata({ ...extra }, body);
   return getUserFromBearer(req).then((user) => {
     if (user?.id) {
       meta.userId = user.id;
       if (user.email) meta.userEmail = user.email;
+      meta.checkout_guest = '0';
+    } else {
+      meta.checkout_guest = '1';
     }
-    return meta;
+    return { meta, user };
   });
 }
 
@@ -100,7 +105,11 @@ export default async (req) => {
     let session;
 
     if (cfg.tipo === 'subscription' && (planTipo === 'mensual' || planTipo === 'anual')) {
-      const metadata = await metadataBase(req, { producto, plan: planTipo, detalle: detalle || producto });
+      const { meta: metadata, user } = await metadataBase(
+        req,
+        { producto, plan: planTipo, detalle: detalle || producto },
+        body,
+      );
       const lineItem = lineaSuscripcion(stripe, cfg, planTipo);
       if (lineItem._priceId) {
         await syncProductImage(stripe, lineItem._priceId);
@@ -112,6 +121,9 @@ export default async (req) => {
         success_url: successUrl || `${origin}${cfg.successPath}`,
         cancel_url: cancelUrl || `${origin}${cfg.cancelPath}`,
         metadata,
+        subscription_data: { metadata },
+        ...(user?.email ? { customer_email: user.email } : {}),
+        ...opcionesPromoCheckout(),
       });
     } else if (cfg.tipo === 'payment' || montoTotal > 0) {
       if (!montoTotal || montoTotal <= 0) {
@@ -120,10 +132,10 @@ export default async (req) => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      const metadata = await metadataBase(req, {
+      const { meta: metadata, user } = await metadataBase(req, {
         producto: 'ecosistema_cms_compra',
         detalle: detalle || 'cms_general',
-      });
+      }, body);
       session = await stripe.checkout.sessions.create({
         line_items: [{
           price_data: {
@@ -137,9 +149,12 @@ export default async (req) => {
           quantity: 1,
         }],
         mode: 'payment',
+        customer_creation: 'always',
         success_url: successUrl || `${origin}/?payment_success=true&session_id={CHECKOUT_SESSION_ID}#pago-general`,
         cancel_url: cancelUrl || `${origin}/?payment_cancelled=true`,
         metadata,
+        ...(user?.email ? { customer_email: user.email } : {}),
+        ...opcionesPromoCheckout(),
       });
     } else {
       return new Response(JSON.stringify({ error: 'Falta plan o monto para el checkout.' }), {

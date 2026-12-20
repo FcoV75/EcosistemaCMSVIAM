@@ -48,7 +48,7 @@
     <nav class="topnav" aria-label="Menú del ecosistema">
       <a href="/">CMS Principal</a>
       <a href="/obras">Obras Literarias</a>
-      <a href="/musica">IA VIAM Music &amp; Pubicity</a>
+      <a href="/musica">IA VIAM Music &amp; Publicity</a>
       <a href="/nexus" aria-current="page">Sincronía Nexus</a>
     </nav>
 
@@ -109,6 +109,23 @@
         <a class="btn" href="/?nexus=1#pago-general">Suscribirse con Stripe</a>
         <button type="button" class="btn" style="background:var(--accent2);color:#111;" onclick="entrarSantuario()">Entrar al Santuario</button>
         <button type="button" class="btn" style="background:transparent;color:var(--accent2);border:1px solid var(--accent2);" onclick="openMemberModal()">Tengo código CMS-XXXXXX</button>
+      </div>
+    </section>
+
+    <section class="panel" id="upgrade-cms-plus" style="border-color:#f2cf83;background:linear-gradient(135deg,rgba(242,207,131,.16),rgba(7,10,24,.92));">
+      <p style="margin:0 0 .4rem;letter-spacing:.12em;text-transform:uppercase;font-size:.75rem;color:var(--accent);">Mejor valor</p>
+      <h2 style="margin-top:0;">Súbete a Círculo CMS-Plus</h2>
+      <p>Por solo <strong>$99 MXN más al mes</strong>, Círculo CMS-Plus Plata ($499/mes) incluye Sincronía NEXUS + Video Diamante + ContacNeed PRO + IA VIAM.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.7rem;margin:1rem 0;">
+        <div style="border:1px solid var(--line);border-radius:12px;padding:.75rem;"><strong>Plata</strong><br>$499 MXN/mes</div>
+        <div style="border:1px solid var(--line);border-radius:12px;padding:.75rem;"><strong>Oro</strong><br>$899 MXN/mes</div>
+        <div style="border:1px solid var(--line);border-radius:12px;padding:.75rem;"><strong>Platino</strong><br>$1,499 MXN/mes</div>
+        <div style="border:1px solid var(--line);border-radius:12px;padding:.75rem;"><strong>Diamante</strong><br>$2,499 MXN/mes</div>
+      </div>
+      <p style="font-size:.88rem;color:#dbe9ff;">Lanzamiento: usa el código <strong>VIAM30</strong> en Stripe Checkout para 30% de descuento el primer mes de tu suscripción.</p>
+      <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-top:.8rem;">
+        <a class="btn" href="https://contacneed.com/circulo-cms-plus" target="_blank" rel="noreferrer">Ver Círculo CMS-Plus</a>
+        <a class="btn" href="https://contacneed.com/circulo-cms-plus" target="_blank" rel="noreferrer" style="background:var(--accent2);color:#111;">Elegir Plata $499</a>
       </div>
     </section>
 
@@ -514,6 +531,7 @@ Mente abierta a consejos: ${data.mente_abierta}`;
       },
     });
   </script>
+  <script src="/Assets/utm-capture.js"></script>
   <script src="/Assets/ecosistema-banner.js" defer></script>
 </body>
 </html>
