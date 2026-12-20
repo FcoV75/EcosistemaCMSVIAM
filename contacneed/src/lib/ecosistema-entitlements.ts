@@ -28,11 +28,58 @@ export function entitlementVigente(row: {
  * Fuente de verdad: entitlement vigente (expires_at / permanente).
  * No usa el flag sticky perfiles.es_pro.
  */
+export async function claimGuestEntitlementsByEmail(
+  supabase: SupabaseClient,
+  userId: string,
+  email?: string | null,
+) {
+  let mail = String(email || '')
+    .trim()
+    .toLowerCase()
+  if (!mail) {
+    const { data: perfil } = await supabase
+      .from('perfiles')
+      .select('correo')
+      .eq('id', userId)
+      .maybeSingle()
+    mail = String(perfil?.correo || '')
+      .trim()
+      .toLowerCase()
+  }
+  if (!mail) return { claimed: 0 }
+
+  const { data, error } = await supabase
+    .from('ecosistema_entitlements')
+    .select('id, metadata')
+    .is('user_id', null)
+    .eq('status', 'active')
+    .limit(400)
+  if (error || !data?.length) return { claimed: 0 }
+
+  const ids = data
+    .filter((row) => String((row.metadata as { email?: string } | null)?.email || '').trim().toLowerCase() === mail)
+    .map((row) => row.id)
+    .filter(Boolean)
+  if (!ids.length) return { claimed: 0 }
+
+  const { error: upErr } = await supabase
+    .from('ecosistema_entitlements')
+    .update({ user_id: userId, updated_at: new Date().toISOString() })
+    .in('id', ids)
+    .is('user_id', null)
+  if (upErr) {
+    console.warn('claimGuestEntitlementsByEmail:', upErr.message)
+    return { claimed: 0 }
+  }
+  return { claimed: ids.length }
+}
+
 export async function getContacNeedProStatus(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<ContacNeedProStatus> {
   try {
+    await claimGuestEntitlementsByEmail(supabase, userId)
     const { data, error } = await supabase
       .from('ecosistema_entitlements')
       .select('id, producto, plan, expires_at, status, metadata')

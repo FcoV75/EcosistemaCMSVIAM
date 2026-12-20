@@ -9,6 +9,7 @@ import { createAppQueryClient } from '../lib/query-client'
 import { NotFoundEs } from '../components/NotFoundEs'
 import { RootErrorBoundary, StayOnBoardFallback } from '../components/RootErrorBoundary'
 import { getSessionContextFn } from '../server/auth.functions'
+import { UtmCapture } from '../components/UtmCapture'
 import appCss from '../styles.css?url'
 
 function RootRouteError() {
@@ -58,6 +59,7 @@ function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <RootErrorBoundary>
           <IdentityProvider user={user} profile={profile} isAdmin={isAdmin}>
+            <UtmCapture />
             <OnboardingProvider>
               <UserProvider>
                 <BrowseProvider>

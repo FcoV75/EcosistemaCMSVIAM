@@ -24,10 +24,17 @@ export default async (req) => {
     // Canonical metadata for confirm/webhook (always english keys used by ContacNeed).
     const plan = esAnual ? 'annual' : 'monthly'
     const userId = body.userId ? String(body.userId) : undefined
+    const utm = {}
+    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+      const value = String(body[key] || '').trim().slice(0, 80)
+      if (value) utm[key] = value
+    }
     const metadata = {
       producto: 'contacneed_pro',
       plan,
+      checkout_guest: userId ? '0' : '1',
       ...(userId ? { userId } : {}),
+      ...utm,
     }
 
     const graciasImg =
@@ -56,6 +63,7 @@ export default async (req) => {
       cancel_url: body.cancelUrl ?? `${origin}/?payment_cancelled=true`,
       metadata,
       subscription_data: { metadata },
+      allow_promotion_codes: true,
     })
 
     return new Response(JSON.stringify({ url: session.url, sessionId: session.id }), {

@@ -1,5 +1,8 @@
 import { getStore } from '@netlify/blobs';
 import Stripe from 'stripe';
+import { emitirLicencia } from './lib/cms-license.mjs';
+import { syncEntitlementsFromMember } from './lib/entitlements-db.mjs';
+import { extraerUtm } from './lib/utm-metadata.mjs';
 
 export default async (req) => {
   if (req.method !== 'POST') {
@@ -14,6 +17,8 @@ export default async (req) => {
     let transactionId;
     let amount = 0;
     let sessionMetadata = {};
+    let customerEmail = null;
+    let stripeSession = null;
 
     // Optional: If Stripe Webhook Secret is present, verify the signature.
     // If it's a Stripe webhook, it should always have 'stripe-signature' header.
@@ -44,10 +49,12 @@ export default async (req) => {
       // We only care about successful checkouts for now
       if (payload.type === 'checkout.session.completed') {
         const session = payload.data.object;
+        stripeSession = session;
         // In verify-payment the user might enter the checkout session id (cs_test_...)
         transactionId = session.id;
         amount = session.amount_total;
         sessionMetadata = session.metadata || {};
+        customerEmail = session.customer_details?.email || session.customer_email || sessionMetadata.userEmail || null;
       } else {
         // Unhandled Stripe event
         return new Response(JSON.stringify({ received: true }), { status: 200, headers: { 'Content-Type': 'application/json' }});
@@ -69,10 +76,11 @@ export default async (req) => {
     }
 
     const store = getStore('nexus-payments');
+    const membersStore = getStore('nexus-members');
 
     const existente = await store.get(transactionId, { type: 'json' });
-    if (existente?.status === 'PAID') {
-      return new Response(JSON.stringify({ received: true, duplicate: true, transactionId }), {
+    if (existente?.status === 'PAID' && existente?.issuedCode) {
+      return new Response(JSON.stringify({ received: true, duplicate: true, transactionId, code: existente.issuedCode }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -80,19 +88,22 @@ export default async (req) => {
     
     // Registrar el pago en Netlify Blobs como completado y pagado
     const producto = sessionMetadata?.producto
+      || existente?.producto
       || (provider === 'stripe' ? 'ecosistema_cms_compra' : 'pago_externo');
-    const plan = sessionMetadata?.plan || null;
-    const detalle = sessionMetadata?.detalle || null;
+    const plan = sessionMetadata?.plan || existente?.plan || null;
+    const detalle = sessionMetadata?.detalle || existente?.detalle || null;
 
     // Stripe envía el mismo evento a todos los endpoints: ignorar productos de ContacNeed
-    if (producto === 'contacneed_pro') {
+    if (producto === 'contacneed_pro' || producto === 'cms_plus') {
       return new Response(JSON.stringify({ received: true, ignored: true, producto }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' }
       });
     }
 
-    await store.setJSON(transactionId, {
+    const utm = extraerUtm(sessionMetadata);
+    const payment = {
+      ...(existente || {}),
       status: 'PAID',
       amount: amount,
       currency: 'MXN',
@@ -101,8 +112,32 @@ export default async (req) => {
       producto,
       plan,
       detalle,
-      used: false
-    });
+      userId: sessionMetadata?.userId || existente?.userId || null,
+      customerEmail: customerEmail || existente?.customerEmail || null,
+      checkoutSessionId: stripeSession?.id || transactionId,
+      ...utm,
+      used: Boolean(existente?.used),
+      issuedCode: existente?.issuedCode || null,
+    };
+
+    await store.setJSON(transactionId, payment);
+
+    // Emite la licencia aunque el comprador cierre Stripe antes de volver:
+    // el código CMS-XXXXXX queda persistido y es reclamable por correo o cuenta.
+    if (provider === 'stripe' && !payment.issuedCode) {
+      try {
+        const resultado = await emitirLicencia(store, membersStore, transactionId, payment, { pendingServices: [] });
+        if (resultado?.memberRecord) {
+          resultado.memberRecord.customerEmail = payment.customerEmail || null;
+          await syncEntitlementsFromMember(resultado.code, resultado.memberRecord, {
+            userId: payment.userId || null,
+            stripeSessionId: transactionId,
+          });
+        }
+      } catch (licErr) {
+        console.error('Webhook license issue:', licErr);
+      }
+    }
 
     return new Response(JSON.stringify({ success: true, message: 'Webhook procesado. Pago registrado exitosamente.' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 

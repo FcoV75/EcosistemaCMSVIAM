@@ -27,8 +27,9 @@
     .book-body h2 { margin:.1rem 0 .45rem; font-size:1.1rem; color:var(--accent2); }
     .actions { display:flex; flex-wrap:wrap; gap:.55rem; margin-top:.7rem; }
     .btn { border:1px solid transparent; border-radius:999px; padding:.5rem .9rem; text-decoration:none; font-weight:700; cursor:pointer; }
-    button.btn { background:var(--accent); color:#0b1022; }
+    button.btn { background:transparent; color:var(--ink); border-color:var(--line); }
     a.btn { background:transparent; color:var(--ink); border-color:var(--line); }
+    a.btn-buy, button.btn-buy, button.btn.primary { background:var(--accent); color:#0b1022; border-color:transparent; }
     .panel { margin-top:1.2rem; background:rgba(12,17,36,.88); border:1px solid var(--line); border-radius:16px; padding:1rem; }
     .selector-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:.5rem .9rem; }
     .selector-grid label { display:flex; align-items:flex-start; gap:.45rem; }
@@ -45,7 +46,7 @@
     <nav class="topnav" aria-label="Menú del ecosistema">
       <a href="/">CMS Principal</a>
       <a href="/obras" aria-current="page">Obras Literarias</a>
-      <a href="/musica">IA VIAM Music &amp; Pubicity</a>
+      <a href="/musica">IA VIAM Music &amp; Publicity</a>
       <a href="/nexus">Sincronía Nexus</a>
     </nav>
     
@@ -79,7 +80,7 @@
 Ahora solo Marcos y Shalton, un detective de la DGJ y un agente especial del FBI, serán quienes con el tiempo limitado y en su contra, junto a esos profesionistas desentrañen los secretos que en ellas se encuentran, mientras el número de víctimas crece gradualmente en el intento por recuperarlas.
 
 Esta será una historia de amor, policiaca y de suspenso donde valores, ética, moral, los principios y creencias religiosas de una pareja que en esas críticas circunstancias se enamoran, junto a sus conocimientos profundos de la historia universal y de la biblia influirán profundamente en cada mortal situación que la pareja enfrentará.'>Ver sinopsis</button>
-            <a class="btn" href="/?item=Memorias+Peligrosas&amp;price=250#pago-general" target="_blank" rel="noreferrer">Comprar libro</a>
+            <a class="btn btn-buy" href="/?item=Memorias+Peligrosas&amp;price=250#pago-general">Comprar ahora · $250</a>
           </div>
         </div>
       </article>
@@ -97,7 +98,7 @@ Esteban y Lidiya una pareja de programadores, que al conocerse se enamoran, se e
 Shalton Derek un Agente del FBI y Marcos Gallardo un detective y criminalista de la DGJ en medio de un clima extremo y una ciudad cerrada enfrentarán dificultades de gran envergadura para protegerlos y resolver los crímenes mientras el número de víctimas asciende.
 
 Esta será una historia romántica y policiaca donde el amor superará los sentimientos y situaciones más profundas que lo probarán en cada peligro que se irá presentando.'>Ver sinopsis</button>
-            <a class="btn" href="/?item=Programaci%C3%B3n+Fatal&amp;price=250#pago-general" target="_blank" rel="noreferrer">Comprar libro</a>
+            <a class="btn btn-buy" href="/?item=Programaci%C3%B3n+Fatal&amp;price=250#pago-general">Comprar ahora · $250</a>
           </div>
         </div>
       </article>
@@ -115,7 +116,7 @@ Dos abogados que en ese tiempo festivo se conocen y enamoran, ahora serán perse
 Ahora el agente Shalton Derek y el detective Marcos Gallardo junto con su hábil equipo deben proteger de esta fatal amenaza a una amenazada ciudad cuyas víctimas ascienden en número rápidamente.
 
 Esta será una historia donde las leyes y el amor estarán por encima de la ética común por un solo principio: preservar su vida y el amor.'>Ver sinopsis</button>
-            <a class="btn" href="/?item=Litigio+Mortal&amp;price=250#pago-general" target="_blank" rel="noreferrer">Comprar libro</a>
+            <a class="btn btn-buy" href="/?item=Litigio+Mortal&amp;price=250#pago-general">Comprar ahora · $250</a>
           </div>
         </div>
       </article>
@@ -159,7 +160,7 @@ los más profundos sentimientos serán desenterrados
 para encontrar su lugar en la vida de dos personas
 que siendo diferentes en culturas, lograrán que el
 amor lo pueda todo.'>Ver sinopsis</button>
-            <a class="btn" href="/?item=B%C3%BAsqueda+Impactante+%28El+cuerpo+perdido%29&amp;price=250#pago-general" target="_blank" rel="noreferrer">Comprar libro</a>
+            <a class="btn btn-buy" href="/?item=B%C3%BAsqueda+Impactante+%28El+cuerpo+perdido%29&amp;price=250#pago-general">Comprar ahora · $250</a>
           </div>
         </div>
       </article>
@@ -209,7 +210,7 @@ más a tu mejor versión, guiándote con sabiduría y apoyo constante.
 
 ¡No esperes más para darle a tu cuerpo el cuidado que se merece! Adquierelo ahora y comienza 
 tu transformación. Tu yo del futuro te lo agradecerá.'>Ver sinopsis</button>
-            <a class="btn" href="/?item=Libro+T%C3%A9cnico+Profesional&amp;price=200#pago-general" target="_blank" rel="noreferrer">Comprar libro</a>
+            <a class="btn btn-buy" href="/?item=Libro+T%C3%A9cnico+Profesional&amp;price=200#pago-general">Comprar ahora · $200</a>
           </div>
         </div>
       </article>
@@ -217,8 +218,8 @@ tu transformación. Tu yo del futuro te lo agradecerá.'>Ver sinopsis</button>
       <article class="book">
         <img src="/Assets/Images/Portada_Poesias.png" alt="Portada poemario" loading="lazy" />
         <div class="book-body">
-          <h2>Libro de Poesías</h2>
-          <p>Poesías del Corazón MXN 100.00</p>
+          <h2>Poesías del Corazón</h2>
+          <p>Poemario. MXN 100.00</p>
           <div class="actions">
             <button class="btn open-synopsis" data-title="Poesías del Corazón" data-copy='Poesías del Corazón es un libro donde las
 emociones hablan, donde la poesía expresa lo que sólo el
@@ -233,7 +234,7 @@ decirle a Dios cuánto lo amas, sin encontrar cómo hacerlo?.
 
 Encuentra entonces en este libro la más bella forma de
 expresar tus sentimientos mas profundos.'>Ver sinopsis</button>
-            <a class="btn" href="/?item=Poes%C3%ADas+del+Coraz%C3%B3n&amp;price=100#pago-general" target="_blank" rel="noreferrer">Comprar libro</a>
+            <a class="btn btn-buy" href="/?item=Poes%C3%ADas+del+Coraz%C3%B3n&amp;price=100#pago-general">Comprar ahora · $100</a>
           </div>
         </div>
       </article>
@@ -252,7 +253,7 @@ expresar tus sentimientos mas profundos.'>Ver sinopsis</button>
           <label><input type="checkbox" name="libro" value="Poesías del Corazón" data-price="100" /> Poesías del Corazón</label>
         </div>
         <div style="margin-top:0.8rem;display:flex;gap:0.6rem;flex-wrap:wrap;">
-          <button class="btn primary" type="submit" id="btn-submit-pago">Ir al pago general (Resumen)</button>
+          <button class="btn primary btn-buy" type="submit" id="btn-submit-pago">Comprar selección ahora</button>
           <a class="btn" href="/#descargas-libros" target="_blank" rel="noreferrer">Descargar libros ya pagados</a>
         </div>
       </form>
@@ -268,7 +269,7 @@ expresar tus sentimientos mas profundos.'>Ver sinopsis</button>
          <p style="margin-top:0;">¿Deseas 5 minutos de cortesía de lectura del libro?</p>
          <button class="btn btn-outline" onclick="openReading(document.getElementById('modal-title').textContent)">Sí, quiero leer una muestra</button>
       </div>
-      <a class="btn" href="/#pago-general" target="_blank" rel="noreferrer">Comprar con pago general del CMS</a>
+      <a class="btn btn-buy" href="/#pago-general">Comprar este libro ahora</a>
     </div>
   </div>
 
@@ -316,7 +317,7 @@ expresar tus sentimientos mas profundos.'>Ver sinopsis</button>
       if (selectedInputs.length) {
         url.searchParams.set('source', 'obras');
       }
-      window.open(url.toString(), '_blank', 'noopener');
+      window.location.href = url.toString();
     });
   </script>
 
@@ -391,6 +392,7 @@ expresar tus sentimientos mas profundos.'>Ver sinopsis</button>
   </script>
 
 
+  <script src="/Assets/utm-capture.js"></script>
   <script src="/Assets/ecosistema-banner.js" defer></script>
 </body>
 </html>

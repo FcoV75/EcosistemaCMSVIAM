@@ -60,6 +60,94 @@ function generarCodigoCmsCandidate() {
   return 'CMS-' + Math.random().toString(36).substring(2, 8).toUpperCase()
 }
 
+function emailDesdeSesion(session) {
+  return (
+    String(session?.customer_details?.email || session?.customer_email || session?.metadata?.email || '')
+      .trim()
+      .toLowerCase() || null
+  )
+}
+
+async function buscarUserIdPorEmail(supabase, email) {
+  const mail = String(email || '')
+    .trim()
+    .toLowerCase()
+  if (!mail) return null
+  const { data: perfiles } = await supabase
+    .from('perfiles')
+    .select('id, correo')
+    .ilike('correo', mail)
+    .limit(8)
+  const perfil = (perfiles || []).find((row) => String(row.correo || '').trim().toLowerCase() === mail)
+  if (perfil?.id) return perfil.id
+
+  for (let page = 1; page <= 8; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 })
+    if (error) break
+    const hit = (data?.users || []).find((u) => String(u.email || '').trim().toLowerCase() === mail)
+    if (hit?.id) return hit.id
+    if (!data?.users?.length || data.users.length < 200) break
+  }
+  return null
+}
+
+async function resolverUserIdCheckout(supabase, session) {
+  const fromMeta = String(session?.metadata?.userId || '').trim()
+  if (fromMeta) return fromMeta
+  return buscarUserIdPorEmail(supabase, emailDesdeSesion(session))
+}
+
+async function upsertGuestEntitlement(supabase, { email, producto, plan, expiresAt, sessionId, metadata, legacyCode }) {
+  const mail = String(email || '')
+    .trim()
+    .toLowerCase()
+  const { data: existentes } = await supabase
+    .from('ecosistema_entitlements')
+    .select('id, metadata, legacy_code')
+    .eq('producto', producto)
+    .eq('status', 'active')
+    .is('user_id', null)
+    .limit(200)
+  const already = (existentes || []).find((row) => {
+    const meta = row.metadata || {}
+    return (
+      (sessionId && row.legacy_code && meta.stripe_session_id === sessionId) ||
+      (mail && String(meta.email || '').trim().toLowerCase() === mail && meta.producto_guest === producto)
+    )
+  })
+  const row = {
+    user_id: null,
+    producto,
+    plan,
+    status: 'active',
+    expires_at: expiresAt,
+    stripe_session_id: sessionId || null,
+    legacy_code: legacyCode || already?.legacy_code || null,
+    metadata: {
+      ...(already?.metadata || {}),
+      ...(metadata || {}),
+      email: mail || null,
+      pending_claim: true,
+      producto_guest: producto,
+      stripe_session_id: sessionId || null,
+      ...(legacyCode ? { codigo_cms: legacyCode } : {}),
+    },
+    updated_at: new Date().toISOString(),
+  }
+  if (already?.id) {
+    const { error } = await supabase.from('ecosistema_entitlements').update(row).eq('id', already.id)
+    if (error) throw error
+    return { id: already.id, legacyCode: row.legacy_code }
+  }
+  const { data, error } = await supabase
+    .from('ecosistema_entitlements')
+    .insert({ ...row, starts_at: new Date().toISOString() })
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  return { id: data?.id, legacyCode: row.legacy_code }
+}
+
 async function ensureLegacyCmsCode(supabase, { userId, email }) {
   const mail = String(email || '')
     .trim()
@@ -238,10 +326,93 @@ async function ensureCmsPlusCreditos(supabase, userId, nivel) {
 }
 
 async function activateCmsPlusFromCheckout(supabase, session) {
-  const userId = session.metadata?.userId
+  const email = emailDesdeSesion(session)
+  const userId = await resolverUserIdCheckout(supabase, session)
   if (!userId) {
+    const nivel = ['plata', 'oro', 'platino', 'diamante'].includes(session.metadata?.nivel)
+      ? session.metadata.nivel
+      : 'plata'
+    const billing =
+      session.metadata?.billing === 'anual' || session.metadata?.plan === 'annual' ? 'anual' : 'mensual'
+    const expiresAt =
+      billing === 'anual'
+        ? new Date(Date.now() + 365 * 86400000).toISOString()
+        : new Date(Date.now() + 30 * 86400000).toISOString()
+    const billingPlan = billing === 'anual' ? 'anual' : 'mensual'
+    const legacyCode = await ensureLegacyCmsCode(supabase, { userId: null, email })
+    const meta = {
+      source: 'contacneed_webhook_guest',
+      nivel,
+      billing,
+      bundle: 'cms_plus',
+      codigo_cms: legacyCode,
+      email,
+      utm_source: session.metadata?.utm_source || null,
+      utm_medium: session.metadata?.utm_medium || null,
+      utm_campaign: session.metadata?.utm_campaign || null,
+      utm_content: session.metadata?.utm_content || null,
+    }
+    await upsertGuestEntitlement(supabase, {
+      email,
+      producto: 'cms_plus',
+      plan: nivel,
+      expiresAt,
+      sessionId: session.id,
+      metadata: meta,
+      legacyCode,
+    })
+    await upsertGuestEntitlement(supabase, {
+      email,
+      producto: 'contacneed_pro',
+      plan: billingPlan,
+      expiresAt,
+      sessionId: session.id,
+      metadata: { ...meta, via: 'cms_plus' },
+      legacyCode,
+    })
+    await upsertGuestEntitlement(supabase, {
+      email,
+      producto: 'sincronia_nexus',
+      plan: billingPlan,
+      expiresAt,
+      sessionId: session.id,
+      metadata: { ...meta, via: 'cms_plus' },
+      legacyCode,
+    })
+    await upsertGuestEntitlement(supabase, {
+      email,
+      producto: 'video_diamante_premium',
+      plan: billingPlan,
+      expiresAt,
+      sessionId: session.id,
+      metadata: { ...meta, via: 'cms_plus' },
+      legacyCode,
+    })
+    let emailed = false
+    let emailWarning
+    if (email) {
+      const mail = await sendPrivilegeEmail({
+        to: email,
+        codigoCms: legacyCode,
+        privilegios: [
+          `Círculo CMS-Plus ${nivel} — ${billing === 'anual' ? 'Anual' : 'Mensual'}`,
+          'Crea o entra a tu cuenta con este mismo correo para activar el acceso.',
+        ],
+      })
+      emailed = Boolean(mail.emailed)
+      emailWarning = mail.warning
+    } else {
+      emailWarning = 'Checkout invitado sin correo de cliente.'
+    }
     return {
-      warning: 'cms_plus checkout sin userId; use confirmStripeSessionFn en el cliente.',
+      activated: true,
+      guest: true,
+      producto: 'cms_plus',
+      nivel,
+      billing,
+      legacyCode,
+      emailed,
+      emailWarning,
     }
   }
 
@@ -256,10 +427,6 @@ async function activateCmsPlusFromCheckout(supabase, session) {
       ? new Date(Date.now() + 365 * 86400000).toISOString()
       : new Date(Date.now() + 30 * 86400000).toISOString()
   const billingPlan = billing === 'anual' ? 'anual' : 'mensual'
-  const email =
-    String(session.customer_details?.email || session.customer_email || session.metadata?.email || '')
-      .trim()
-      .toLowerCase() || null
   const legacyCode = await ensureLegacyCmsCode(supabase, { userId, email })
   const meta = {
     source: 'contacneed_webhook',
@@ -528,19 +695,54 @@ async function activateProFromCheckout(session) {
     return { ignored: true, producto }
   }
 
-  const userId = session.metadata?.userId
+  const email = emailDesdeSesion(session)
+  const userId = await resolverUserIdCheckout(supabase, session)
   if (!userId) {
-    return {
-      warning: 'checkout sin userId en metadata; use confirmStripeSessionFn en el cliente.',
+    const planRaw = String(session.metadata?.plan || '').toLowerCase()
+    const planType = planRaw === 'annual' || planRaw === 'anual' ? 'annual' : 'monthly'
+    const expiresAt =
+      planType === 'annual'
+        ? new Date(Date.now() + 365 * 86400000).toISOString()
+        : new Date(Date.now() + 30 * 86400000).toISOString()
+    const legacyCode = await ensureLegacyCmsCode(supabase, { userId: null, email })
+    await upsertGuestEntitlement(supabase, {
+      email,
+      producto: 'contacneed_pro',
+      plan: planType === 'annual' ? 'anual' : 'mensual',
+      expiresAt,
+      sessionId: session.id,
+      metadata: {
+        source: 'contacneed_webhook_guest',
+        email,
+        codigo_cms: legacyCode,
+        utm_source: session.metadata?.utm_source || null,
+        utm_medium: session.metadata?.utm_medium || null,
+        utm_campaign: session.metadata?.utm_campaign || null,
+        utm_content: session.metadata?.utm_content || null,
+      },
+      legacyCode,
+    })
+    let emailed = false
+    let emailWarning
+    if (email) {
+      const mail = await sendPrivilegeEmail({
+        to: email,
+        codigoCms: legacyCode,
+        privilegios: [
+          planType === 'annual' ? 'ContacNeed PRO — Anual' : 'ContacNeed PRO — Mensual',
+          'Crea o entra a tu cuenta con este mismo correo para activar el acceso.',
+        ],
+      })
+      emailed = Boolean(mail.emailed)
+      emailWarning = mail.warning
+    } else {
+      emailWarning = 'Checkout invitado sin correo de cliente.'
     }
+    return { activated: true, guest: true, userId: null, planType, legacyCode, emailed, emailWarning }
   }
 
   const planRaw = String(session.metadata?.plan || '').toLowerCase()
   const planType = planRaw === 'annual' || planRaw === 'anual' ? 'annual' : 'monthly'
-  const email =
-    String(session.customer_details?.email || session.customer_email || session.metadata?.email || '')
-      .trim()
-      .toLowerCase() || null
   const legacyCode = await ensureLegacyCmsCode(supabase, { userId, email })
   const proRow = await upsertContacNeedPro(
     supabase,

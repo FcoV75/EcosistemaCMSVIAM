@@ -198,3 +198,103 @@
   from = "/triptico-contacneed"
   to = "/triptico-contacneed.html"
   status = 200
+
+[[redirects]]
+  from = "/yt"
+  to = "/?utm_source=youtube&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/youtube"
+  to = "/?utm_source=youtube&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/tiktok"
+  to = "/?utm_source=tiktok&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/tt"
+  to = "/?utm_source=tiktok&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/fb"
+  to = "/?utm_source=facebook&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/facebook"
+  to = "/?utm_source=facebook&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/ig"
+  to = "/?utm_source=instagram&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/instagram"
+  to = "/?utm_source=instagram&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/linkedin"
+  to = "/?utm_source=linkedin&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/x"
+  to = "/?utm_source=x&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/twitter"
+  to = "/?utm_source=x&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/yt/nexus"
+  to = "/nexus?utm_source=youtube&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/tiktok/nexus"
+  to = "/nexus?utm_source=tiktok&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/yt/video"
+  to = "/video_diamante?utm_source=youtube&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/tiktok/video"
+  to = "/video_diamante?utm_source=tiktok&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/yt/musica"
+  to = "/musica?utm_source=youtube&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/tiktok/musica"
+  to = "/musica?utm_source=tiktok&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/yt/obras"
+  to = "/obras?utm_source=youtube&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/tiktok/obras"
+  to = "/obras?utm_source=tiktok&utm_medium=social&utm_campaign=bio"
+  status = 302
+
+[[redirects]]
+  from = "/go/cms-plus"
+  to = "https://contacneed.com/circulo-cms-plus?utm_medium=social&utm_campaign=cms"
+  status = 302

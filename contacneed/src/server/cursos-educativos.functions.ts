@@ -417,6 +417,7 @@ export const createEscuelaCheckoutFn = createServerFn({ method: 'POST' })
         email: user.email || profile?.correo || '',
         integration_identifier: `escuela-recup-${randomIntegrationSuffix()}`,
       },
+      allow_promotion_codes: true,
     })
 
     if (!session.url) throw new Error('No se pudo crear la sesión de pago')

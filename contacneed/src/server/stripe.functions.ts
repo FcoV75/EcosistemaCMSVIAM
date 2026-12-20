@@ -29,6 +29,8 @@ import {
   activateContadorPrivado,
   getContadorAccess,
 } from '../lib/contador-entitlements'
+import { extraerUtmDeFuente } from '../lib/utm'
+import { opcionesPromoCheckout } from '../lib/checkout-promo'
 
 function getStripe() {
   const secret = process.env.STRIPE_SECRET_KEY
@@ -72,10 +74,17 @@ async function syncCheckoutProductImage(stripe: Stripe, priceId: string, imageUr
 }
 
 export const createCheckoutSessionFn = createServerFn({ method: 'POST' })
-  .inputValidator((d: { plan: 'monthly' | 'annual' }) => d)
+  .inputValidator(
+    (d: {
+      plan: 'monthly' | 'annual'
+      utm_source?: string
+      utm_medium?: string
+      utm_campaign?: string
+      utm_content?: string
+    }) => d,
+  )
   .handler(async ({ data }) => {
     const user = await getServerUser()
-    if (!user) throw new Error('Debes iniciar sesión para suscribirte')
 
     const stripe = getStripe()
     const siteUrl = siteBaseUrl()
@@ -83,20 +92,27 @@ export const createCheckoutSessionFn = createServerFn({ method: 'POST' })
 
     const priceId = esAnual ? process.env.STRIPE_PRICE_ANNUAL : process.env.STRIPE_PRICE_MONTHLY
 
-    const metadata = { userId: user.id, plan: data.plan, producto: 'contacneed_pro' }
+    const metadata = {
+      ...(user?.id ? { userId: user.id } : {}),
+      plan: data.plan,
+      producto: 'contacneed_pro',
+      checkout_guest: user?.id ? '0' : '1',
+      ...extraerUtmDeFuente(data as Record<string, unknown>),
+    }
     const session = priceId
       ? await stripe.checkout.sessions.create({
           mode: 'subscription',
-          customer_email: user.email,
+          ...(user?.email ? { customer_email: user.email } : {}),
           line_items: [{ price: priceId, quantity: 1 }],
           success_url: `${siteUrl}/?payment_success=true&session_id={CHECKOUT_SESSION_ID}`,
           cancel_url: `${siteUrl}/?payment_cancelled=true`,
           metadata,
           subscription_data: { metadata },
+          ...opcionesPromoCheckout(),
         })
       : await stripe.checkout.sessions.create({
           mode: 'subscription',
-          customer_email: user.email,
+          ...(user?.email ? { customer_email: user.email } : {}),
           line_items: [
             {
               price_data: {
@@ -114,6 +130,7 @@ export const createCheckoutSessionFn = createServerFn({ method: 'POST' })
           cancel_url: `${siteUrl}/?payment_cancelled=true`,
           metadata,
           subscription_data: { metadata },
+          ...opcionesPromoCheckout(),
         })
 
     if (!session.url) throw new Error('No se pudo crear la sesión de pago')
@@ -121,10 +138,18 @@ export const createCheckoutSessionFn = createServerFn({ method: 'POST' })
   })
 
 export const createCmsPlusCheckoutFn = createServerFn({ method: 'POST' })
-  .inputValidator((d: { nivel: CmsPlusNivel; billing: CmsPlusBilling }) => d)
+  .inputValidator(
+    (d: {
+      nivel: CmsPlusNivel
+      billing: CmsPlusBilling
+      utm_source?: string
+      utm_medium?: string
+      utm_campaign?: string
+      utm_content?: string
+    }) => d,
+  )
   .handler(async ({ data }) => {
     const user = await getServerUser()
-    if (!user) throw new Error('Debes iniciar sesión para unirte al Círculo CMS-Plus')
     if (!isCmsPlusNivel(data.nivel)) throw new Error('Nivel inválido')
     if (data.billing !== 'mensual' && data.billing !== 'anual') {
       throw new Error('Ciclo de facturación inválido')
@@ -136,11 +161,13 @@ export const createCmsPlusCheckoutFn = createServerFn({ method: 'POST' })
     const priceId = cmsPlusPriceId(data.nivel, data.billing)
     const imageUrl = cmsPlusCheckoutImageUrl()
     const metadata = {
-      userId: user.id,
+      ...(user?.id ? { userId: user.id } : {}),
       producto: 'cms_plus',
       nivel: data.nivel,
       billing: data.billing,
       plan: esAnual ? 'annual' : 'monthly',
+      checkout_guest: user?.id ? '0' : '1',
+      ...extraerUtmDeFuente(data as Record<string, unknown>),
     }
 
     // Stripe Checkout muestra product_data.images (o images del Product) en el
@@ -150,17 +177,18 @@ export const createCmsPlusCheckoutFn = createServerFn({ method: 'POST' })
           await syncCheckoutProductImage(stripe, priceId, imageUrl)
           return stripe.checkout.sessions.create({
             mode: 'subscription',
-            customer_email: user.email,
+            ...(user?.email ? { customer_email: user.email } : {}),
             line_items: [{ price: priceId, quantity: 1 }],
             success_url: `${siteUrl}/circulo-cms-plus?payment_success=true&session_id={CHECKOUT_SESSION_ID}`,
             cancel_url: `${siteUrl}/circulo-cms-plus?payment_cancelled=true`,
             metadata,
             subscription_data: { metadata },
+            ...opcionesPromoCheckout(),
           })
         })()
       : await stripe.checkout.sessions.create({
           mode: 'subscription',
-          customer_email: user.email,
+          ...(user?.email ? { customer_email: user.email } : {}),
           line_items: [
             {
               price_data: {
@@ -181,6 +209,7 @@ export const createCmsPlusCheckoutFn = createServerFn({ method: 'POST' })
           cancel_url: `${siteUrl}/circulo-cms-plus?payment_cancelled=true`,
           metadata,
           subscription_data: { metadata },
+          ...opcionesPromoCheckout(),
         })
 
     if (!session.url) throw new Error('No se pudo crear la sesión de pago CMS-Plus')
@@ -213,12 +242,13 @@ export const createExpedienteCheckoutFn = createServerFn({ method: 'POST' }).han
   const unitAmount = precioExpedienteCentavos({ esOwner: false, cmsNivel })
   const stripe = getStripe()
   const siteUrl = siteBaseUrl()
-  const metadata = {
+    const metadata = {
     userId: sessionUser.user.id,
     producto: PRODUCTO_EXPEDIENTE,
     cms_nivel: cmsNivel || '',
     precio_mxn: String(access.precioMensualMxn),
     plan: 'monthly',
+    ...extraerUtmDeFuente({}),
   }
 
   // price_data dinámico: la cuota cambia por nivel CMS-Plus (300–800 MXN).
@@ -244,6 +274,7 @@ export const createExpedienteCheckoutFn = createServerFn({ method: 'POST' }).han
     cancel_url: `${siteUrl}/expediente-clinico?payment_cancelled=true`,
     metadata,
     subscription_data: { metadata },
+    ...opcionesPromoCheckout(),
   })
 
   if (!session.url) throw new Error('No se pudo crear la sesión de pago del expediente')
@@ -284,6 +315,7 @@ export const createContadorCheckoutFn = createServerFn({ method: 'POST' }).handl
     cms_nivel: cmsNivel || '',
     precio_mxn: String(access.precioMensualMxn),
     plan: 'monthly',
+    ...extraerUtmDeFuente({}),
   }
 
   const session = await stripe.checkout.sessions.create({
@@ -308,6 +340,7 @@ export const createContadorCheckoutFn = createServerFn({ method: 'POST' }).handl
     cancel_url: `${siteUrl}/tu-contador-privado?payment_cancelled=true`,
     metadata,
     subscription_data: { metadata },
+    ...opcionesPromoCheckout(),
   })
 
   if (!session.url) throw new Error('No se pudo crear la sesión de pago del Contador Privado')
@@ -328,7 +361,19 @@ export const confirmStripeSessionFn = createServerFn({ method: 'POST' })
     }
 
     if (!sesionPerteneceAlUsuario(session.metadata?.userId, user.id)) {
-      throw new Error('La sesión de pago no pertenece a este usuario')
+      const sessionEmail = String(
+        session.customer_details?.email || session.customer_email || session.metadata?.email || '',
+      )
+        .trim()
+        .toLowerCase()
+      const userEmail = String(user.email || '')
+        .trim()
+        .toLowerCase()
+      const guestEmailMatch =
+        !session.metadata?.userId && Boolean(sessionEmail && userEmail && sessionEmail === userEmail)
+      if (!guestEmailMatch) {
+        throw new Error('La sesión de pago no pertenece a este usuario')
+      }
     }
 
     const supabase = createSupabaseAdminClient()

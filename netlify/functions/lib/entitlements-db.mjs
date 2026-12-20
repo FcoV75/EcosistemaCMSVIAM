@@ -93,6 +93,7 @@ export async function syncEntitlementsFromMember(memberCode, memberData, { userI
     librosComprados: memberData.librosComprados || null,
     detalle: memberData.detalle || null,
     transactionId: memberData.transactionId || null,
+    email: memberData.customerEmail || memberData.email || null,
   };
 
   const resultados = [];
@@ -212,6 +213,35 @@ export async function vincularCodigoAUsuario(code, userId) {
     .select('id');
   if (error) return { ok: false, error: error.message };
   return { ok: true, vinculados: data?.length || 0 };
+}
+
+export async function vincularEntitlementsPorEmail(email, userId) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return { ok: false, error: 'Supabase no configurado.', vinculados: 0 };
+  const mail = String(email || '').trim().toLowerCase();
+  if (!mail || !userId) return { ok: false, error: 'Falta correo o usuario.', vinculados: 0 };
+
+  const { data, error } = await supabase
+    .from('ecosistema_entitlements')
+    .select('id, metadata, user_id')
+    .is('user_id', null)
+    .eq('status', 'active')
+    .limit(400);
+  if (error) return { ok: false, error: error.message, vinculados: 0 };
+
+  const ids = (data || [])
+    .filter((row) => String(row.metadata?.email || '').trim().toLowerCase() === mail)
+    .map((row) => row.id)
+    .filter(Boolean);
+  if (!ids.length) return { ok: true, vinculados: 0 };
+
+  const { error: upErr } = await supabase
+    .from('ecosistema_entitlements')
+    .update({ user_id: userId, updated_at: new Date().toISOString() })
+    .in('id', ids)
+    .is('user_id', null);
+  if (upErr) return { ok: false, error: upErr.message, vinculados: 0 };
+  return { ok: true, vinculados: ids.length };
 }
 
 export async function seedOwnerEntitlements(code = OWNER_CODE_DEFAULT) {

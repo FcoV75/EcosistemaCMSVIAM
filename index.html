@@ -222,7 +222,7 @@
       <nav class="tab-bar" aria-label="Menú del ecosistema">
         <a class="tab-btn is-home" href="/" aria-current="page">CMS Principal</a>
         <a class="tab-btn" href="/obras" rel="noreferrer" target="_blank">Obras Literarias</a>
-        <a class="tab-btn" href="/musica" rel="noreferrer" target="_blank">IA VIAM Music &amp; Pubicity</a>
+        <a class="tab-btn" href="/musica" rel="noreferrer" target="_blank">IA VIAM Music &amp; Publicity</a>
         <a class="tab-btn" href="/nexus" rel="noreferrer" target="_blank">Sincronía Nexus</a>
         <a class="tab-btn" href="/video_diamante" rel="noreferrer" target="_blank">Video Diamante</a>
         <a class="tab-btn" href="https://contacneed.com" rel="noreferrer" target="_blank">ContacNeed</a>
@@ -324,7 +324,7 @@
       <div class="selector-grid" id="service-selector">
         <label><input type="checkbox" name="servicio" value="Consulta CMS" data-price="600" /> Consulta CMS (Selecciona tu servicio)</label>
         <label><input type="checkbox" name="servicio" value="Servicio IA VIAM" data-price="0" /> Servicio IA VIAM (Dependerá del servicio solicitado, pide tu cotización)</label>
-        <label><input type="checkbox" name="servicio" value="Membresía Sincronía NEXUS" data-price="400" /> Membresía Sincronía NEXUS (MXN 400.00/mes o MNX 3600.00/año con 3 meses gratis. )</label>
+        <label><input type="checkbox" name="servicio" value="Membresía Sincronía NEXUS" data-price="400" /> Membresía Sincronía NEXUS (MXN 400.00/mes o MXN 3,600.00/año con 3 meses gratis. )</label>
       </div>
       <ul class="pay-list" id="selected-items"></ul>
       <div class="pay-total" id="total-box">Total automático a pagar: MXN 0.00</div>
@@ -638,10 +638,11 @@
             const headers = window.EcosistemaCuenta
               ? await window.EcosistemaCuenta.authHeaders({ 'Content-Type': 'application/json' })
               : { 'Content-Type': 'application/json' };
+            const payload = window.EcosistemaUtm ? window.EcosistemaUtm.adjuntar(buildStripePayload()) : buildStripePayload();
             const response = await fetch('/.netlify/functions/create-checkout-session', {
                method: 'POST',
                headers,
-               body: JSON.stringify(buildStripePayload())
+               body: JSON.stringify(payload)
             });
 
             const data = await response.json();
@@ -773,13 +774,14 @@
                }
             });
             document.getElementById('ticket-container').innerHTML = ticketHtml;
+            const aviso = document.createElement('p');
+            aviso.style.cssText = 'margin-top:1rem;font-size:0.9rem;color:#86d6ff;';
+            aviso.innerHTML = `Guarda tu código <strong>${code}</strong>. Si pagaste sin iniciar sesión, crea o entra a tu cuenta con el <strong>mismo correo de Stripe</strong> en <a href="/mi-ecosistema" style="color:var(--accent2);">Mi Ecosistema</a> para reclamar el acceso. También puedes vincular el código CMS-XXXXXX ahí.`;
+            document.getElementById('ticket-container').appendChild(aviso);
             if (window.EcosistemaCuenta) {
               window.EcosistemaCuenta.getSession().then((session) => {
                 if (session?.user?.email) {
-                  const aviso = document.createElement('p');
-                  aviso.style.cssText = 'margin-top:1rem;font-size:0.9rem;color:#86d6ff;';
                   aviso.innerHTML = `Producto vinculado a tu cuenta (<strong>${session.user.email}</strong>). Revísalo en <a href="/mi-ecosistema" style="color:var(--accent2);">Mi Ecosistema</a>.`;
-                  document.getElementById('ticket-container').appendChild(aviso);
                 }
               }).catch(() => {});
             }
@@ -938,6 +940,7 @@
           modal.close();
         }
       </script>
+<script src="/Assets/utm-capture.js"></script>
 <script src="/Assets/ecosistema-cuenta.js" defer></script>
 <script src="/Assets/radio.js"></script>
   <script src="/Assets/ecosistema-banner.js" defer></script>

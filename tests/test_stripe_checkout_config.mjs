@@ -18,17 +18,18 @@ for (const file of files) {
 }
 
 const cmsCheckout = fs.readFileSync('netlify/functions/create-checkout-session.mjs', 'utf8');
-assert.match(cmsCheckout, /metadataBase\(req, \{ producto, plan: planTipo/);
+assert.match(cmsCheckout, /producto, plan: planTipo, detalle: detalle \|\| producto/);
 assert.match(cmsCheckout, /producto: 'ecosistema_cms_compra'/);
 
 const contacneedServer = fs.readFileSync(
   'contacneed/src/server/stripe.functions.ts',
   'utf8',
 );
-assert.match(
-  contacneedServer,
-  /const metadata = \{ userId: user\.id, plan: data\.plan, producto: 'contacneed_pro' \}/,
-);
+assert.match(contacneedServer, /producto: 'contacneed_pro'/);
 assert.match(contacneedServer, /subscription_data: \{ metadata \}/);
+assert.match(cmsCheckout, /allow_promotion_codes|opcionesPromoCheckout/);
+assert.match(contacneedServer, /allow_promotion_codes|opcionesPromoCheckout/);
+assert.equal(cmsCheckout.includes('discounts:'), false);
+assert.equal(contacneedServer.includes('discounts:'), false);
 
 console.log('test_stripe_checkout_config: ok');

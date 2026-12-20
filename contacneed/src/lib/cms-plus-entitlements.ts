@@ -102,6 +102,8 @@ export async function getCmsPlusStatus(
   }
 
   try {
+    const { claimGuestEntitlementsByEmail } = await import('./ecosistema-entitlements')
+    await claimGuestEntitlementsByEmail(supabase, userId)
     const { data, error } = await supabase
       .from('ecosistema_entitlements')
       .select('plan, expires_at, status, metadata, legacy_code')
